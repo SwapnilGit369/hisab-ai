@@ -10,62 +10,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="HisabAI" />
-  <link id="appFavicon" rel="icon" type="image/png" href="" />
-  <link id="appleTouchIcon" rel="apple-touch-icon" href="" />
+  <link rel="manifest" href="./manifest.json" />
+  <link id="appFavicon" rel="icon" type="image/png" href="./icon-192.png" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="./icon-192.png" />
   <script>
-    // Dynamically attach Standalone PWA Manifest with lightweight PNG app icons
-    (function () {
-      try {
-        function makeIcon(sz, rounded) {
-          var c = document.createElement('canvas');
-          c.width = sz; c.height = sz;
-          var x = c.getContext('2d');
-          var g = x.createLinearGradient(0, 0, sz, sz);
-          g.addColorStop(0, '#4f46e5');
-          g.addColorStop(1, '#9333ea');
-          x.fillStyle = g;
-          if (rounded) {
-            var r = sz * 0.22;
-            x.beginPath();
-            x.moveTo(r, 0); x.lineTo(sz - r, 0); x.quadraticCurveTo(sz, 0, sz, r);
-            x.lineTo(sz, sz - r); x.quadraticCurveTo(sz, sz, sz - r, sz);
-            x.lineTo(r, sz); x.quadraticCurveTo(0, sz, 0, sz - r);
-            x.lineTo(0, r); x.quadraticCurveTo(0, 0, r, 0);
-            x.closePath(); x.fill();
-          } else {
-            x.fillRect(0, 0, sz, sz);
-          }
-          x.fillStyle = '#ffffff';
-          x.font = '800 ' + Math.round(sz * 0.56) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
-          x.textAlign = 'center';
-          x.textBaseline = 'middle';
-          x.fillText('\u20B9', sz / 2, sz / 2 + sz * 0.03);
-          return c.toDataURL('image/png');
-        }
-        var ico192 = makeIcon(192, false);
-        var icoRound = makeIcon(192, true);
-        var fav = document.getElementById('appFavicon');
-        var appleIco = document.getElementById('appleTouchIcon');
-        if (fav) fav.href = icoRound;
-        if (appleIco) appleIco.href = icoRound;
-        var manifest = {
-          name: 'HisabAI',
-          short_name: 'HisabAI',
-          start_url: window.location.href,
-          display: 'standalone',
-          background_color: '#020617',
-          theme_color: '#4f46e5',
-          icons: [
-            { src: ico192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' }
-          ]
-        };
-        var blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-        var link = document.createElement('link');
-        link.rel = 'manifest';
-        link.href = URL.createObjectURL(blob);
-        document.head.appendChild(link);
-      } catch (e) {}
-    })();
+    // Register Service Worker for full Android WebAPK (no Chrome badge) when hosted on HTTPS
+    if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
   </script>
   <style>
     /* ==================== THEME TOKENS ==================== */
@@ -883,6 +837,7 @@ NOTIFY pgrst, 'reload schema';</pre>
           <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
             Import JSON<input id="impJson" type="file" accept=".json" style="display:none;" />
           </label>
+          <button type="button" class="btn btn-pri btn-sm" data-action="dl-pwa">Download PWA Files</button>
         </div>
         <div style="display:flex;gap:7px;flex-wrap:wrap;">
           <button type="button" class="btn btn-soft-red btn-sm" data-action="clear-tx">Clear Transactions & Reset Balances</button>
@@ -2413,6 +2368,45 @@ NOTIFY pgrst, 'reload schema';</pre>
             dl(rows.map(function (r) { return r.map(function (v) { return '"' + v + '"'; }).join(','); }).join('\n'), 'HisabAI_' + todayStr(0) + '.csv', 'text/csv');
           } else if (act === 'exp-json') {
             dl(JSON.stringify(state, null, 2), 'HisabAI_' + todayStr(0) + '.json', 'application/json');
+          } else if (act === 'dl-pwa') {
+            // Generate & download static manifest.json, sw.js, icon-192.png, and icon-512.png for full WebAPK install
+            var makePngBlob = function (sz, cb) {
+              var c = document.createElement('canvas'); c.width = sz; c.height = sz;
+              var x = c.getContext('2d');
+              var g = x.createLinearGradient(0, 0, sz, sz);
+              g.addColorStop(0, '#4f46e5'); g.addColorStop(1, '#9333ea');
+              x.fillStyle = g; x.fillRect(0, 0, sz, sz);
+              x.fillStyle = '#ffffff';
+              x.font = '800 ' + Math.round(sz * 0.56) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
+              x.textAlign = 'center'; x.textBaseline = 'middle';
+              x.fillText('\u20B9', sz / 2, sz / 2 + sz * 0.03);
+              c.toBlob(cb, 'image/png');
+            };
+            var pwaManifest = JSON.stringify({
+              name: 'HisabAI',
+              short_name: 'HisabAI',
+              start_url: './',
+              scope: './',
+              display: 'standalone',
+              background_color: '#020617',
+              theme_color: '#4f46e5',
+              icons: [
+                { src: './icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+                { src: './icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+              ]
+            }, null, 2);
+            var pwaSw = "self.addEventListener('install', function(){ self.skipWaiting(); });\n" +
+              "self.addEventListener('activate', function(e){ e.waitUntil(self.clients.claim()); });\n" +
+              "self.addEventListener('fetch', function(e){ e.respondWith(fetch(e.request).catch(function(){ return caches.match(e.request); })); });\n";
+            dl(pwaManifest, 'manifest.json', 'application/json');
+            setTimeout(function () { dl(pwaSw, 'sw.js', 'application/javascript'); }, 250);
+            setTimeout(function () {
+              makePngBlob(192, function (b) { if (b) dl(b, 'icon-192.png', 'image/png'); });
+            }, 500);
+            setTimeout(function () {
+              makePngBlob(512, function (b) { if (b) dl(b, 'icon-512.png', 'image/png'); });
+            }, 750);
+            toast('4 PWA files downloaded — upload to GitHub root', 'success');
           } else if (act === 'clear-tx') {
             openConfirm('Clear Data', 'Clear transactions & Len-Den and reset balances to ₹0?', function () {
               state.transactions = []; state.udhaars = []; state.aiInsight = '';
