@@ -1001,6 +1001,7 @@ NOTIFY pgrst, 'reload schema';</pre>
       <div id="settleInfo" class="lbl-xs"></div>
       <form id="settleForm" class="stack" style="gap:9px;">
         <input id="settleId" type="hidden" />
+        <div class="field"><label for="settleAmt">Amount (₹) — Full or Partial</label><input id="settleAmt" class="input input-amt" type="number" step="0.01" min="0.01" required placeholder="Amount" /></div>
         <div class="field"><label for="settleAcc">Account</label><select id="settleAcc" class="select" required></select></div>
         <div class="field"><label for="settleDate">Date</label><input id="settleDate" class="input" type="date" required /></div>
         <button type="submit" class="btn btn-green btn-full">Confirm</button>
@@ -1283,7 +1284,7 @@ NOTIFY pgrst, 'reload schema';</pre>
 
       function getAcc(id) { return state.accounts.find(function (a) { return a.id === id; }) || { name: 'Account', icon: 'svg:bank', color: '#64748b' }; }
       function getCat(id) { return state.categories.find(function (c) { return c.id === id; }) || { name: 'General', icon: 'svg:tag', color: '#64748b', type: 'expense' }; }
-
+      function getUdhaarRem(u) { return u ? Math.max(0, Number(u.amount || 0) - Number(u.settledAmount || 0)) : 0; }
       // ==================== THEME ====================
       var darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
       function applyTheme() {
@@ -1340,8 +1341,8 @@ NOTIFY pgrst, 'reload schema';</pre>
         return {
           tdExp: tdExp, moExp: moExp, moInc: moInc, catTot: catTot, totBud: totBud,
           unpaidFx: unpaidFx, dueFx: dueFx, overFx: overFx,
-          pRec: pRec, pRecTot: pRec.reduce(function (s, u) { return s + Number(u.amount || 0); }, 0),
-          pPayTot: pPay.reduce(function (s, u) { return s + Number(u.amount || 0); }, 0),
+          pRec: pRec, pRecTot: pRec.reduce(function (s, u) { return s + getUdhaarRem(u); }, 0),
+          pPayTot: pPay.reduce(function (s, u) { return s + getUdhaarRem(u); }, 0),
           pCnt: pRec.length + pPay.length
         };
       }
@@ -1550,11 +1551,13 @@ NOTIFY pgrst, 'reload schema';</pre>
         setTxt('ldRemCnt', String(rems.length));
         setHtml('ldRemList', rems.length ? rems.map(function (u) {
           var d = daysDiff(u.date, todayStr(0));
+          var rem = getUdhaarRem(u);
+          var paidPart = Number(u.settledAmount || 0) > 0 ? ' · Paid ' + fmt(u.settledAmount) + ' / ' + fmt(u.amount) : '';
           return (
             '<div class="row">' +
               '<div class="row-info"><div class="row-title">' + esc(u.personName) + ' <span class="pill ' + (d >= 15 ? 'pill-red' : 'pill-amber') + '">' + d + 'd pending</span></div>' +
-              '<div class="row-meta">' + esc(u.date) + ' · ' + esc(getAcc(u.accountId).name) + '</div></div>' +
-              '<div class="row-r"><span class="tx-amt t-green">' + fmt(u.amount) + '</span>' +
+              '<div class="row-meta">' + esc(u.date) + ' · ' + esc(getAcc(u.accountId).name) + paidPart + '</div></div>' +
+              '<div class="row-r"><span class="tx-amt t-green">' + fmt(rem) + '</span>' +
               '<button class="btn btn-xs btn-green" data-action="open-settle" data-id="' + esc(u.id) + '">Received</button></div>' +
             '</div>'
           );
@@ -1571,16 +1574,21 @@ NOTIFY pgrst, 'reload schema';</pre>
           var isR = u.direction === 'receive';
           var hasLink = !!(u.linkedTxId || state.transactions.some(function (t) { return (t.linkedLendenId || t.udhaarId) === u.id; }));
           var accLabel = u.accountId ? getAcc(u.accountId).name : 'Record Only';
+          var dispAmt = u.status === 'pending' ? getUdhaarRem(u) : Number(u.amount || 0);
+          var paidPill = (u.status === 'pending' && Number(u.settledAmount || 0) > 0)
+            ? '<span class="pill pill-green">' + fmt(u.settledAmount) + ' / ' + fmt(u.amount) + ' done</span>'
+            : '';
           return (
             '<div class="row">' +
               '<div class="row-info">' +
                 '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="row-title">' + esc(u.personName) + '</span>' +
                 '<span class="pill ' + (isR ? 'pill-green' : 'pill-red') + '">' + (isR ? 'Lene Hain' : 'Dene Hain') + '</span>' +
+                paidPill +
                 (hasLink ? '<span class="pill pill-amber">🔗 Linked</span>' : '') + '</div>' +
                 '<div class="row-meta">' + esc(u.date) + ' · ' + esc(accLabel) + (u.note ? ' · ' + esc(u.note) : '') + '</div>' +
               '</div>' +
               '<div class="row-r">' +
-                '<span class="tx-amt ' + (isR ? 't-green' : 't-red') + '">' + fmt(u.amount) + '</span>' +
+                '<span class="tx-amt ' + (isR ? 't-green' : 't-red') + '">' + fmt(dispAmt) + '</span>' +
                 (u.status === 'pending' ? '<button class="btn btn-xs ' + (isR ? 'btn-green' : 'btn-red') + '" data-action="open-settle" data-id="' + esc(u.id) + '">' + (isR ? 'Receive & Settle' : 'Pay & Settle') + '</button>' : '') +
                 '<button class="ico-btn" data-action="del-udhaar" data-id="' + esc(u.id) + '">🗑️</button>' +
               '</div>' +
@@ -1663,33 +1671,26 @@ NOTIFY pgrst, 'reload schema';</pre>
           );
         }).join('') : '<div class="empty">No reminders</div>');
 
-        // 4. Compact Monthly Budgets List
-        var expCats = state.categories.filter(function (c) { return c.type === 'expense' && !c.role; });
-        setHtml('budgetsList', expCats.map(function (c) {
-          var sp = st.catTot[c.id] || 0, lim = Number(c.budget) || 0;
-          var p = lim > 0 ? (sp / lim) * 100 : 0, r = Math.round(p), cl = Math.min(100, r);
-          var fCls = p > 90 ? 'f-red' : (p >= 70 ? 'f-amber' : 'f-green');
-          var pCls = lim > 0 ? (p > 90 ? 'pill-red' : (p >= 70 ? 'pill-amber' : 'pill-green')) : '';
+        // 4. Compact Monthly Budgets
+        var bCats = state.categories.filter(function (c) { return c.type === 'expense' && !c.role; });
+        setHtml('budgetsList', bCats.length ? bCats.map(function (c) {
+          var sp = st.catTot[c.id] || 0, bud = Number(c.budget) || 0;
+          var bp = bud > 0 ? Math.min(100, Math.round((sp / bud) * 100)) : 0;
+          var fc = bp > 90 ? 'f-red' : (bp >= 70 ? 'f-amber' : 'f-green');
           return (
             '<div class="b-row">' +
               '<div class="b-top">' +
-                '<div class="b-l"><span style="color:' + esc(c.color) + '">' + renderIco(c.icon, 15) + '</span><span>' + esc(c.name) + '</span></div>' +
-                '<div class="b-r">' +
-                  '<span class="t-muted" style="font-size:12px;font-weight:700;">' + fmt(sp) + '</span>' +
-                  '<span class="pill ' + pCls + '">' + (lim > 0 ? r + '%' : '—') + '</span>' +
-                  '<input class="b-inp" type="number" min="0" step="100" value="' + (lim || '') + '" placeholder="Limit" data-bcat="' + esc(c.id) + '" />' +
-                '</div>' +
+                '<div class="b-l"><span style="color:' + esc(c.color || '#6366f1') + '">' + renderIco(c.icon, 15) + '</span><span>' + esc(c.name) + '</span></div>' +
+                '<div class="b-r"><span class="lbl-xs">' + fmt(sp) + ' /</span><input class="b-inp" type="number" min="0" value="' + bud + '" data-bcat="' + esc(c.id) + '" /></div>' +
               '</div>' +
-              '<div class="p-track"><div class="p-fill ' + fCls + '" style="width:' + (lim > 0 ? cl : 0) + '%"></div></div>' +
+              '<div class="p-track"><div class="p-fill ' + fc + '" style="width:' + bp + '%"></div></div>' +
             '</div>'
           );
-        }).join(''));
+        }).join('') : '<div class="empty">No categories</div>');
 
-        // 5. Charts
+        // 5. Charts & 6. AI Insights
         renderDonut(st);
         renderBar();
-
-        // 6. AI Insight Box
         setHtml('aiInsightBox', fmtText(state.aiInsight || localInsight(st)));
       }
 
@@ -1814,19 +1815,34 @@ NOTIFY pgrst, 'reload schema';</pre>
         return tx;
       }
 
-      function settleUdhaar(uId, accId, dt) {
+      function settleUdhaar(uId, accId, dt, payAmt) {
         var u = state.udhaars.find(function (x) { return x.id === uId && x.status === 'pending'; });
         var acc = state.accounts.find(function (a) { return a.id === accId; }) || state.accounts[0];
-        if (!u || !acc) return false;
+        if (!u || !acc) return null;
+        var rem = getUdhaarRem(u);
+        if (rem <= 0) return null;
+        var amt = (payAmt != null && Number(payAmt) > 0) ? Math.min(Number(payAmt), rem) : rem;
         var isR = u.direction === 'receive', txId = uid('tx');
-        acc.balance = isR ? Number(acc.balance) + Number(u.amount) : Number(acc.balance) - Number(u.amount);
-        u.status = 'settled'; u.settledDate = dt || todayStr(0); u.settlementTxId = txId; u.settleTxId = txId;
+        acc.balance = isR ? Number(acc.balance) + amt : Number(acc.balance) - amt;
+        u.settledAmount = Number(u.settledAmount || 0) + amt;
+        if (!Array.isArray(u.settlementTxIds)) u.settlementTxIds = u.settlementTxId ? [u.settlementTxId] : [];
+        u.settlementTxIds.push(txId);
+        u.settlementTxId = txId; u.settleTxId = txId;
+        var newRem = getUdhaarRem(u);
+        var fullySettled = newRem <= 0.009;
+        if (fullySettled) {
+          u.settledAmount = Number(u.amount || 0);
+          u.status = 'settled';
+          u.settledDate = dt || todayStr(0);
+        }
         state.transactions.unshift({
-          id: txId, type: 'udhaar_settle', direction: u.direction, amount: Number(u.amount),
+          id: txId, type: 'udhaar_settle', direction: u.direction, amount: amt,
           categoryId: null, accountId: acc.id, toAccountId: null, personName: u.personName,
-          udhaarId: u.id, linkedLendenId: u.id, isSettlement: true, date: u.settledDate, note: '', createdAt: Date.now()
+          udhaarId: u.id, linkedLendenId: u.id, isSettlement: true, date: dt || todayStr(0),
+          note: fullySettled ? 'Settled' : ('Partial · ' + fmt(newRem) + ' left'), createdAt: Date.now()
         });
-        saveState(); renderAll(); return true;
+        saveState(); renderAll();
+        return { settled: amt, remaining: fullySettled ? 0 : newRem, fullySettled: fullySettled };
       }
 
       function revertTxBalanceOnly(tx) {
@@ -1855,15 +1871,20 @@ NOTIFY pgrst, 'reload schema';</pre>
         if (ldId) {
           var u = state.udhaars.find(function (x) { return x.id === ldId; });
           if (tx.isSettlement || tx.type === 'udhaar_settle') {
-            if (u) { u.status = 'pending'; u.settledDate = null; u.settlementTxId = null; u.settleTxId = null; }
+            if (u) {
+              u.settledAmount = Math.max(0, Number(u.settledAmount || 0) - Number(tx.amount || 0));
+              if (Array.isArray(u.settlementTxIds)) u.settlementTxIds = u.settlementTxIds.filter(function (x) { return x !== tx.id; });
+              u.status = 'pending'; u.settledDate = null;
+              if (u.settlementTxId === tx.id) u.settlementTxId = (u.settlementTxIds && u.settlementTxIds[u.settlementTxIds.length - 1]) || null;
+              u.settleTxId = u.settlementTxId;
+            }
           } else {
             if (u) {
-              var sId = u.settlementTxId || u.settleTxId;
-              if (sId) {
-                var sIdx = state.transactions.findIndex(function (t) { return t.id === sId; });
-                if (sIdx !== -1) {
-                  revertTxBalanceOnly(state.transactions[sIdx]);
-                  state.transactions.splice(sIdx, 1);
+              for (var i = state.transactions.length - 1; i >= 0; i--) {
+                var stx = state.transactions[i];
+                if ((stx.linkedLendenId || stx.udhaarId) === ldId) {
+                  revertTxBalanceOnly(stx);
+                  state.transactions.splice(i, 1);
                 }
               }
               state.udhaars = state.udhaars.filter(function (x) { return x.id !== ldId; });
@@ -2069,8 +2090,12 @@ NOTIFY pgrst, 'reload schema';</pre>
           } else if (a.type === 'settle_udhaar') {
             var pl = String(a.person || '').toLowerCase();
             var u = state.udhaars.find(function (x) { return x.status === 'pending' && (!pl || x.personName.toLowerCase().indexOf(pl) !== -1); });
-            if (u && settleUdhaar(u.id, findAcc(a.account || getAcc(u.accountId).name).id, todayStr(0))) {
-              undoSnaps[sid] = snap; recs.push({ txt: '✓ Settled ' + fmt(u.amount) + ' · ' + u.personName, sid: sid });
+            if (u) {
+              var sRes = settleUdhaar(u.id, findAcc(a.account || getAcc(u.accountId).name).id, todayStr(0), a.amount);
+              if (sRes) {
+                undoSnaps[sid] = snap;
+                recs.push({ txt: '✓ Settled ' + fmt(sRes.settled) + ' · ' + u.personName + (sRes.remaining > 0 ? ' (' + fmt(sRes.remaining) + ' left)' : ''), sid: sid });
+              }
             }
           } else if (a.type === 'add_fixed') {
             var acF = findAcc(a.account), ctF = findCat(a.category || 'SIP/Investment', 'expense');
@@ -2108,7 +2133,7 @@ NOTIFY pgrst, 'reload schema';</pre>
         }
         if (/(wapas|return|settle|clear)/.test(l)) {
           var mp = state.udhaars.find(function (u) { return u.status === 'pending' && l.indexOf(u.personName.toLowerCase()) !== -1; });
-          if (mp) return { reply: mp.personName + ' settled.', actions: [{ type: 'settle_udhaar', person: mp.personName, account: a1 }] };
+          if (mp) return { reply: mp.personName + ' settled.', actions: [{ type: 'settle_udhaar', person: mp.personName, account: a1, amount: amt > 0 ? amt : undefined }] };
         }
         if (amt > 0 && /(udhaar|udhar|lent|borrow|loan)/.test(l)) {
           var isB = /(liya|liye|borrow|from)/.test(l);
@@ -2283,7 +2308,7 @@ NOTIFY pgrst, 'reload schema';</pre>
             }).join('') : '<div class="empty">None</div>');
             var pr = state.udhaars.filter(function (u) { return u.status === 'pending' && u.direction === 'receive'; });
             setHtml('remLdList', pr.length ? pr.map(function (u) {
-              return '<div class="row"><div class="row-info"><div class="row-title">' + esc(u.personName) + '</div><div class="row-meta">' + fmt(u.amount) + '</div></div><button class="btn btn-xs btn-green" data-action="open-settle" data-id="' + esc(u.id) + '">Received</button></div>';
+              return '<div class="row"><div class="row-info"><div class="row-title">' + esc(u.personName) + '</div><div class="row-meta">' + fmt(getUdhaarRem(u)) + '</div></div><button class="btn btn-xs btn-green" data-action="open-settle" data-id="' + esc(u.id) + '">Received</button></div>';
             }).join('') : '<div class="empty">None</div>');
             openM('remindersModal');
           } else if (act === 'open-acc-modal') {
@@ -2307,9 +2332,12 @@ NOTIFY pgrst, 'reload schema';</pre>
             openM('udhaarModal');
           } else if (act === 'open-settle') {
             var u = state.udhaars.find(function (x) { return x.id === id; }); if (!u) return;
+            var rem = getUdhaarRem(u);
             $('settleId').value = u.id; $('settleDate').value = todayStr(0); popAccSel('settleAcc', false);
+            $('settleAmt').value = rem; $('settleAmt').max = rem;
             if (u.accountId && state.accounts.some(function (a) { return a.id === u.accountId; })) $('settleAcc').value = u.accountId;
-            setTxt('settleInfo', u.personName + ' · ' + fmt(u.amount)); closeM('remindersModal'); openM('settleModal');
+            setTxt('settleInfo', u.personName + ' · Pending ' + fmt(rem) + (Number(u.settledAmount || 0) > 0 ? ' (of ' + fmt(u.amount) + ')' : ''));
+            closeM('remindersModal'); openM('settleModal');
           } else if (act === 'del-udhaar') {
             openConfirm('Delete', 'Delete this Len-Den & its linked transaction (restore balance)?', function () {
               deleteUdhaar(id);
@@ -2559,7 +2587,12 @@ NOTIFY pgrst, 'reload schema';</pre>
 
         $('settleForm').addEventListener('submit', function (e) {
           e.preventDefault();
-          if (settleUdhaar($('settleId').value, $('settleAcc').value, $('settleDate').value)) { closeM('settleModal'); toast('Settled', 'success'); }
+          var amt = parseFloat($('settleAmt').value);
+          var res = settleUdhaar($('settleId').value, $('settleAcc').value, $('settleDate').value, amt);
+          if (res) {
+            closeM('settleModal');
+            toast(res.fullySettled ? 'Fully settled' : ('Received ' + fmt(res.settled) + ' · ' + fmt(res.remaining) + ' left'), 'success');
+          }
         });
 
         $('fixedForm').addEventListener('submit', function (e) {
