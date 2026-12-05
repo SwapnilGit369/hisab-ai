@@ -10,13 +10,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="HisabAI" />
-  <link id="appFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%239333ea'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='192' height='192' rx='44' fill='url(%23g)'/%3E%3Ctext x='96' y='132' text-anchor='middle' font-family='sans-serif' font-size='112' font-weight='800' fill='%23ffffff'%3E%E2%82%B9%3C/text%3E%3C/svg%3E" />
-  <link id="appleTouchIcon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%239333ea'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='192' height='192' rx='44' fill='url(%23g)'/%3E%3Ctext x='96' y='132' text-anchor='middle' font-family='sans-serif' font-size='112' font-weight='800' fill='%23ffffff'%3E%E2%82%B9%3C/text%3E%3C/svg%3E" />
+  <link id="appFavicon" rel="icon" type="image/png" href="" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="" />
   <script>
-    // Dynamically attach Standalone PWA Manifest with generated PNG app icons
+    // Dynamically attach Standalone PWA Manifest with lightweight PNG app icons
     (function () {
       try {
-        function makeIcon(sz) {
+        function makeIcon(sz, rounded) {
           var c = document.createElement('canvas');
           c.width = sz; c.height = sz;
           var x = c.getContext('2d');
@@ -24,17 +24,30 @@
           g.addColorStop(0, '#4f46e5');
           g.addColorStop(1, '#9333ea');
           x.fillStyle = g;
-          x.fillRect(0, 0, sz, sz);
+          if (rounded) {
+            var r = sz * 0.22;
+            x.beginPath();
+            x.moveTo(r, 0); x.lineTo(sz - r, 0); x.quadraticCurveTo(sz, 0, sz, r);
+            x.lineTo(sz, sz - r); x.quadraticCurveTo(sz, sz, sz - r, sz);
+            x.lineTo(r, sz); x.quadraticCurveTo(0, sz, 0, sz - r);
+            x.lineTo(0, r); x.quadraticCurveTo(0, 0, r, 0);
+            x.closePath(); x.fill();
+          } else {
+            x.fillRect(0, 0, sz, sz);
+          }
           x.fillStyle = '#ffffff';
-          x.font = '800 ' + Math.round(sz * 0.58) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
+          x.font = '800 ' + Math.round(sz * 0.56) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
           x.textAlign = 'center';
           x.textBaseline = 'middle';
-          x.fillText('₹', sz / 2, sz / 2 + sz * 0.03);
+          x.fillText('\u20B9', sz / 2, sz / 2 + sz * 0.03);
           return c.toDataURL('image/png');
         }
-        var ico192 = makeIcon(192), ico512 = makeIcon(512);
+        var ico192 = makeIcon(192, false);
+        var icoRound = makeIcon(192, true);
+        var fav = document.getElementById('appFavicon');
         var appleIco = document.getElementById('appleTouchIcon');
-        if (appleIco) appleIco.href = ico192;
+        if (fav) fav.href = icoRound;
+        if (appleIco) appleIco.href = icoRound;
         var manifest = {
           name: 'HisabAI',
           short_name: 'HisabAI',
@@ -43,13 +56,13 @@
           background_color: '#020617',
           theme_color: '#4f46e5',
           icons: [
-            { src: ico192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-            { src: ico512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+            { src: ico192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' }
           ]
         };
+        var blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
         var link = document.createElement('link');
         link.rel = 'manifest';
-        link.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+        link.href = URL.createObjectURL(blob);
         document.head.appendChild(link);
       } catch (e) {}
     })();
