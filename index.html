@@ -193,6 +193,27 @@
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
       padding: 8px 11px; border-radius: var(--rs); background: var(--surface-2); font-size: 12px; font-weight: 600;
     }
+    .sub-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+      background: var(--surface); border: 1px solid var(--border); padding: 4px;
+      border-radius: 13px; box-shadow: var(--shadow);
+    }
+    .sub-tab {
+      padding: 8px 6px; border-radius: 9px; font-size: 12px; font-weight: 800;
+      color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .sub-tab.active { background: var(--accent); color: #ffffff; box-shadow: var(--shadow); }
+    .chip-row { display: flex; gap: 5px; flex-wrap: wrap; }
+    .chip-btn {
+      padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    }
+    .chip-btn.active { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+    .rep-bar-row { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+    .rep-bar-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .rep-bar-top { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 700; gap: 8px; }
+    .rep-bar-track { width: 100%; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .rep-bar-fill { height: 100%; border-radius: 999px; }
 
     .acc-mini {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
@@ -593,7 +614,7 @@
       <div class="card">
         <div class="sec-head">
           <h3 class="card-title">Last Transactions</h3>
-          <button class="btn btn-ghost btn-xs" data-action="switch-tab" data-tab="insights">View All →</button>
+          <button class="btn btn-ghost btn-xs" data-action="open-statement">View Statement →</button>
         </div>
         <div id="homeLastTx" class="list"></div>
       </div>
@@ -678,163 +699,237 @@
       </div>
     </section>
 
-    <!-- TAB 4: INSIGHTS -->
+    <!-- TAB 4: INSIGHTS (SEPARATED: CHARTS & REPORTS | STATEMENT | PLAN & CFO) -->
     <section id="tab-insights" class="tab-sec stack hidden">
-      <div class="mo-bar">
-        <h2 class="page-title">Insights</h2>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <div class="mo-nav">
-            <button class="ico-btn" data-action="mo-prev" title="Previous Month">◀</button>
-            <span id="insMoLbl" class="mo-lbl">Dec 2026</span>
-            <button class="ico-btn" data-action="mo-next" title="Next Month">▶</button>
-          </div>
-          <button class="btn btn-soft-acc btn-sm" data-action="open-report">📄 Report</button>
-        </div>
+      <div class="sub-tabs">
+        <button id="insSub-charts" class="sub-tab active" data-action="ins-sub" data-sub="charts">📊 Charts & Reports</button>
+        <button id="insSub-statement" class="sub-tab" data-action="ins-sub" data-sub="statement">📜 Statement</button>
+        <button id="insSub-cfo" class="sub-tab" data-action="ins-sub" data-sub="cfo">🎯 Plan & CFO</button>
       </div>
 
-      <!-- Monthly Income / Expense / Savings + MoM Badge -->
-      <div class="card stack" style="gap:9px;">
-        <div class="pb-sum" style="margin-bottom:0;">
-          <div class="pb-box"><div class="lbl-xs">Income</div><div id="insMoInc" class="pb-val t-green">₹0</div></div>
-          <div class="pb-box"><div class="lbl-xs">Expense</div><div id="insMoExp" class="pb-val t-red">₹0</div></div>
-          <div class="pb-box"><div class="lbl-xs">Net Savings</div><div id="insMoSav" class="pb-val t-accent">₹0</div></div>
-        </div>
-        <div id="insMomStrip" class="mom-strip"></div>
-      </div>
-
-      <!-- 1. ALL TRANSACTIONS AT TOP -->
-      <div class="card stack" style="gap:9px;">
-        <div class="sec-head" style="margin-bottom:0;">
-          <h3 class="card-title">All Transactions</h3>
-          <span id="histCnt" class="pill">0</span>
-        </div>
-        <div class="g-filters">
-          <input id="fSearch" class="input f-full" type="text" placeholder="Search" />
-          <select id="fPeriod" class="select">
-            <option value="all">All Time</option>
-            <option value="today">Today</option>
-            <option value="month">This Month</option>
-          </select>
-          <select id="fAccount" class="select"><option value="all">All Accounts</option></select>
-          <select id="fCategory" class="select"><option value="all">All Categories</option></select>
-          <select id="fType" class="select">
-            <option value="all">All Types</option>
-            <option value="expense">Expense</option>
-            <option value="income">Income</option>
-            <option value="transfer">Transfer</option>
-            <option value="udhaar">Len-Den</option>
-          </select>
-        </div>
-        <div id="histList" class="list"></div>
-      </div>
-
-      <!-- 2. CFO SUMMARY -->
-      <div class="g-2">
-        <div class="card">
-          <div class="sec-head" style="margin-bottom:4px;">
-            <span class="lbl-xs">Daily Safe-to-Spend</span>
-            <span id="safeDays" class="pill">0d left</span>
-          </div>
-          <div id="safeVal" class="safe-val t-green">₹0 / day</div>
-          <div id="safeMeta" class="lbl-xs" style="text-transform:none;">Budget ₹0 · Spent ₹0</div>
-          <div class="p-track"><div id="safeFill" class="p-fill f-green" style="width:0%"></div></div>
-        </div>
-
-        <div class="card">
-          <div class="sec-head" style="margin-bottom:6px;">
-            <span class="lbl-xs">Financial Health Score</span>
-            <span id="healthPill" class="pill pill-green">Healthy</span>
-          </div>
-          <div class="health-row">
-            <div class="ring-wrap">
-              <svg viewBox="0 0 100 100" width="84" height="84" style="transform:rotate(-90deg);">
-                <circle cx="50" cy="50" r="40" fill="none" stroke="var(--surface-2)" stroke-width="10" />
-                <circle id="healthCircle" cx="50" cy="50" r="40" fill="none" stroke="#10b981" stroke-width="10" stroke-linecap="round" stroke-dasharray="251.33" stroke-dashoffset="0" />
-              </svg>
-              <div class="ring-val"><span id="healthNum">80</span></div>
+      <!-- SUB-TAB A: CHARTS & REPORTS (WITH FILTERS) -->
+      <div id="insSec-charts" class="stack">
+        <div class="card stack" style="gap:9px;">
+          <div class="sec-head" style="margin-bottom:0;">
+            <div>
+              <h2 class="page-title" style="font-size:17px;">Charts & Reports</h2>
+              <div id="repPeriodSub" class="lbl-xs" style="text-transform:none;">Dec 2026 · All Accounts</div>
             </div>
-            <div id="healthInfo" style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px;"></div>
+            <button class="btn btn-pri btn-sm" data-action="open-report">📄 PDF Report</button>
           </div>
-        </div>
-      </div>
 
-      <div class="card">
-        <div class="sec-head">
-          <h3 class="card-title">Spending Leak & Duplicate Detector</h3>
-          <span id="alertCnt" class="pill">0</span>
-        </div>
-        <div id="alertList" class="list"></div>
-      </div>
-
-      <!-- 3. MONTHLY FIXED COMMITMENTS -->
-      <div class="card">
-        <div class="sec-head">
-          <h3 class="card-title">Monthly Fixed Commitments</h3>
-          <button class="btn btn-pri btn-sm" data-action="open-fixed-modal">+ Add Reminder</button>
-        </div>
-        <div id="fixedList" class="list"></div>
-      </div>
-
-      <!-- 4. COMPACT MONTHLY BUDGETS LIST -->
-      <div class="card">
-        <div class="sec-head"><h3 class="card-title">Monthly Budgets</h3></div>
-        <div id="budgetsList" class="list"></div>
-      </div>
-
-      <!-- 5. CHARTS -->
-      <div class="card">
-        <div class="sec-head">
-          <h3 class="card-title">Income vs Expense (6 Months)</h3>
-          <div style="display:flex;gap:10px;font-size:11px;font-weight:700;">
-            <span class="t-green">● Income</span>
-            <span class="t-red">● Expense</span>
+          <div class="g-2-always">
+            <div class="field">
+              <label for="repPeriod">Period</label>
+              <select id="repPeriod" class="select">
+                <option value="month">Selected Month</option>
+                <option value="3m">Last 3 Months</option>
+                <option value="6m">Last 6 Months</option>
+                <option value="year">This Year</option>
+                <option value="all">All Time</option>
+                <option value="custom">Custom Dates</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="repAccount">Account</label>
+              <select id="repAccount" class="select"><option value="all">All Accounts</option></select>
+            </div>
           </div>
-        </div>
-        <div id="incExpWrap" class="chart-wrap"></div>
-      </div>
 
-      <div class="g-2">
-        <div class="card">
-          <div class="sec-head"><h3 class="card-title">Category Breakdown</h3></div>
-          <div id="donutWrap" class="chart-wrap"></div>
+          <div id="repMoNavWrap" class="mo-bar" style="padding:7px 10px;">
+            <span class="lbl-xs">Month</span>
+            <div class="mo-nav">
+              <button class="ico-btn" data-action="mo-prev" title="Previous Month">◀</button>
+              <span id="insMoLbl" class="mo-lbl">Dec 2026</span>
+              <button class="ico-btn" data-action="mo-next" title="Next Month">▶</button>
+            </div>
+          </div>
+
+          <div id="repCustomDates" class="g-2-always hidden">
+            <div class="field"><label for="repFrom">From Date</label><input id="repFrom" class="input" type="date" /></div>
+            <div class="field"><label for="repTo">To Date</label><input id="repTo" class="input" type="date" /></div>
+          </div>
+
+          <div class="pb-sum" style="margin-bottom:0;">
+            <div class="pb-box"><div class="lbl-xs">Income</div><div id="insMoInc" class="pb-val t-green">₹0</div></div>
+            <div class="pb-box"><div class="lbl-xs">Expense</div><div id="insMoExp" class="pb-val t-red">₹0</div></div>
+            <div class="pb-box"><div class="lbl-xs">Net Savings</div><div id="insMoSav" class="pb-val t-accent">₹0</div></div>
+          </div>
+          <div id="insMomStrip" class="mom-strip"></div>
         </div>
+
         <div class="card">
           <div class="sec-head">
-            <h3 id="trendTitle" class="card-title">Daily Spend (7D)</h3>
-            <div style="display:flex;gap:4px;">
-              <button id="trBtn7" class="btn btn-xs btn-pri" data-action="trend-days" data-days="7">7D</button>
-              <button id="trBtn30" class="btn btn-xs btn-ghost" data-action="trend-days" data-days="30">30D</button>
+            <h3 class="card-title">Income vs Expense (6 Months)</h3>
+            <div style="display:flex;gap:10px;font-size:11px;font-weight:700;">
+              <span class="t-green">● Income</span>
+              <span class="t-red">● Expense</span>
             </div>
           </div>
-          <div id="barWrap" class="chart-wrap"></div>
+          <div id="incExpWrap" class="chart-wrap"></div>
+        </div>
+
+        <div class="g-2">
+          <div class="card">
+            <div class="sec-head"><h3 class="card-title">Category Breakdown</h3></div>
+            <div id="donutWrap" class="chart-wrap"></div>
+          </div>
+          <div class="card">
+            <div class="sec-head">
+              <h3 id="trendTitle" class="card-title">Daily Spend (7D)</h3>
+              <div style="display:flex;gap:4px;">
+                <button id="trBtn7" class="btn btn-xs btn-pri" data-action="trend-days" data-days="7">7D</button>
+                <button id="trBtn30" class="btn btn-xs btn-ghost" data-action="trend-days" data-days="30">30D</button>
+              </div>
+            </div>
+            <div id="barWrap" class="chart-wrap"></div>
+          </div>
+        </div>
+
+        <div class="g-2">
+          <div class="card">
+            <div class="sec-head"><h3 class="card-title">Spend by Account / Mode</h3></div>
+            <div id="repAccSplit" class="list"></div>
+          </div>
+          <div class="card">
+            <div class="sec-head"><h3 class="card-title">Top 5 Biggest Expenses</h3></div>
+            <div id="repTopExp" class="list"></div>
+          </div>
         </div>
       </div>
 
-      <!-- 6. AI SMART INSIGHTS & GOAL PLANNER -->
-      <div class="card stack" style="gap:10px;">
-        <div class="sec-head" style="margin-bottom:0;">
-          <h3 class="card-title">AI Smart Insights</h3>
-          <button id="auditBtn" class="btn btn-pri btn-sm" data-action="run-audit">Run Gemini Deep Audit</button>
+      <!-- SUB-TAB B: BANK-STATEMENT STYLE HISTORY -->
+      <div id="insSec-statement" class="stack hidden">
+        <div class="card stack" style="gap:9px;">
+          <div class="sec-head" style="margin-bottom:0;">
+            <div>
+              <h2 class="page-title" style="font-size:17px;">Account Statement</h2>
+              <div class="lbl-xs" style="text-transform:none;">Check any date or custom date range</div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span id="histCnt" class="pill">0</span>
+              <button class="btn btn-soft-acc btn-sm" data-action="print-statement">📄 Print Statement</button>
+            </div>
+          </div>
+
+          <div class="chip-row">
+            <button id="stQ-all" class="chip-btn active" data-action="st-quick" data-range="all">All Time</button>
+            <button id="stQ-today" class="chip-btn" data-action="st-quick" data-range="today">Today</button>
+            <button id="stQ-month" class="chip-btn" data-action="st-quick" data-range="month">This Month</button>
+            <button id="stQ-lastmo" class="chip-btn" data-action="st-quick" data-range="lastmo">Last Month</button>
+            <button id="stQ-30d" class="chip-btn" data-action="st-quick" data-range="30d">Last 30 Days</button>
+          </div>
+
+          <div class="g-2-always">
+            <div class="field"><label for="stFrom">From Date</label><input id="stFrom" class="input" type="date" /></div>
+            <div class="field"><label for="stTo">To Date</label><input id="stTo" class="input" type="date" /></div>
+          </div>
+
+          <div class="g-filters">
+            <input id="fSearch" class="input f-full" type="text" placeholder="Search note, person, account..." />
+            <select id="fAccount" class="select"><option value="all">All Accounts</option></select>
+            <select id="fCategory" class="select"><option value="all">All Categories</option></select>
+            <select id="fType" class="select">
+              <option value="all">All Types</option>
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+              <option value="transfer">Transfer</option>
+              <option value="udhaar">Len-Den</option>
+            </select>
+            <select id="fPeriod" class="select hidden">
+              <option value="all">All Time</option>
+            </select>
+          </div>
+
+          <div class="pb-sum" style="margin-bottom:0;">
+            <div class="pb-box"><div class="lbl-xs">Total Credit (+)</div><div id="stCredit" class="pb-val t-green">+₹0</div></div>
+            <div class="pb-box"><div class="lbl-xs">Total Debit (-)</div><div id="stDebit" class="pb-val t-red">-₹0</div></div>
+            <div class="pb-box"><div class="lbl-xs">Net Flow</div><div id="stNet" class="pb-val">₹0</div></div>
+          </div>
         </div>
-        <div id="aiInsightBox" class="ai-box"></div>
+
+        <div class="card">
+          <div id="histList" class="list"></div>
+        </div>
       </div>
 
-      <div class="card stack" style="gap:9px;">
-        <h3 class="card-title">What-If Goal Planner</h3>
-        <form id="goalForm" class="g-2" style="align-items:end;">
-          <div class="field">
-            <label for="goalAmt">Target Amount (₹)</label>
-            <input id="goalAmt" class="input" type="number" min="100" required placeholder="Amount" />
-          </div>
-          <div style="display:flex;gap:7px;align-items:flex-end;">
-            <div class="field" style="flex:1;">
-              <label for="goalMo">Months</label>
-              <input id="goalMo" class="input" type="number" min="1" max="120" required placeholder="Months" />
+      <!-- SUB-TAB C: BUDGETS, FIXED BILLS & CFO -->
+      <div id="insSec-cfo" class="stack hidden">
+        <div class="g-2">
+          <div class="card">
+            <div class="sec-head" style="margin-bottom:4px;">
+              <span class="lbl-xs">Daily Safe-to-Spend</span>
+              <span id="safeDays" class="pill">0d left</span>
             </div>
-            <button type="submit" class="btn btn-pri" style="height:38px;">Plan</button>
+            <div id="safeVal" class="safe-val t-green">₹0 / day</div>
+            <div id="safeMeta" class="lbl-xs" style="text-transform:none;">Budget ₹0 · Spent ₹0</div>
+            <div class="p-track"><div id="safeFill" class="p-fill f-green" style="width:0%"></div></div>
           </div>
-        </form>
-        <div id="goalOut" class="ai-box hidden"></div>
+
+          <div class="card">
+            <div class="sec-head" style="margin-bottom:6px;">
+              <span class="lbl-xs">Financial Health Score</span>
+              <span id="healthPill" class="pill pill-green">Healthy</span>
+            </div>
+            <div class="health-row">
+              <div class="ring-wrap">
+                <svg viewBox="0 0 100 100" width="84" height="84" style="transform:rotate(-90deg);">
+                  <circle cx="50" cy="50" r="40" fill="none" stroke="var(--surface-2)" stroke-width="10" />
+                  <circle id="healthCircle" cx="50" cy="50" r="40" fill="none" stroke="#10b981" stroke-width="10" stroke-linecap="round" stroke-dasharray="251.33" stroke-dashoffset="0" />
+                </svg>
+                <div class="ring-val"><span id="healthNum">80</span></div>
+              </div>
+              <div id="healthInfo" style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="sec-head">
+            <h3 class="card-title">Spending Leak & Duplicate Detector</h3>
+            <span id="alertCnt" class="pill">0</span>
+          </div>
+          <div id="alertList" class="list"></div>
+        </div>
+
+        <div class="card">
+          <div class="sec-head">
+            <h3 class="card-title">Monthly Fixed Commitments</h3>
+            <button class="btn btn-pri btn-sm" data-action="open-fixed-modal">+ Add Reminder</button>
+          </div>
+          <div id="fixedList" class="list"></div>
+        </div>
+
+        <div class="card">
+          <div class="sec-head"><h3 class="card-title">Monthly Budgets</h3></div>
+          <div id="budgetsList" class="list"></div>
+        </div>
+
+        <div class="card stack" style="gap:10px;">
+          <div class="sec-head" style="margin-bottom:0;">
+            <h3 class="card-title">AI Smart Insights</h3>
+            <button id="auditBtn" class="btn btn-pri btn-sm" data-action="run-audit">Run Gemini Deep Audit</button>
+          </div>
+          <div id="aiInsightBox" class="ai-box"></div>
+        </div>
+
+        <div class="card stack" style="gap:9px;">
+          <h3 class="card-title">What-If Goal Planner</h3>
+          <form id="goalForm" class="g-2" style="align-items:end;">
+            <div class="field">
+              <label for="goalAmt">Target Amount (₹)</label>
+              <input id="goalAmt" class="input" type="number" min="100" required placeholder="Amount" />
+            </div>
+            <div style="display:flex;gap:7px;align-items:flex-end;">
+              <div class="field" style="flex:1;">
+                <label for="goalMo">Months</label>
+                <input id="goalMo" class="input" type="number" min="1" max="120" required placeholder="Months" />
+              </div>
+              <button type="submit" class="btn btn-pri" style="height:38px;">Plan</button>
+            </div>
+          </form>
+          <div id="goalOut" class="ai-box hidden"></div>
+        </div>
       </div>
     </section>
 
@@ -842,93 +937,103 @@
     <section id="tab-settings" class="tab-sec stack hidden">
       <h2 class="page-title">Settings</h2>
 
-      <div class="card stack" style="gap:10px;">
-        <h3 class="card-title">Custom Categories</h3>
+      <div class="card stack" style="gap:9px;">
+        <h3 class="card-title">Appearance</h3>
+        <div class="seg">
+          <button id="th-system" class="seg-btn active" data-action="set-theme" data-mode="system">🌓 System</button>
+          <button id="th-light" class="seg-btn" data-action="set-theme" data-mode="light">☀️ Light</button>
+          <button id="th-dark" class="seg-btn" data-action="set-theme" data-mode="dark">🌙 Dark</button>
+        </div>
+      </div>
+
+      <div class="card stack" style="gap:9px;">
+        <div class="sec-head" style="margin-bottom:0;">
+          <h3 class="card-title">AI Agent Setup</h3>
+          <span id="aiPill" class="pill">Local AI</span>
+        </div>
+        <div class="field">
+          <label for="setGemKey">Gemini API Key</label>
+          <input id="setGemKey" class="input" type="password" placeholder="AIza..." autocomplete="off" />
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <button class="btn btn-pri btn-sm" data-action="save-gem">Save Key</button>
+          <button class="btn btn-ghost btn-sm" data-action="test-ai">Test AI</button>
+        </div>
+      </div>
+
+      <div class="card stack" style="gap:9px;">
+        <div class="sec-head" style="margin-bottom:0;">
+          <h3 class="card-title">Cloud Sync (Supabase)</h3>
+          <span id="syncPill" class="pill">Offline</span>
+        </div>
+        <div class="field">
+          <label for="setSupaUrl">Project URL</label>
+          <input id="setSupaUrl" class="input" type="text" placeholder="https://xxxx.supabase.co" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="setSupaKey">Anon / Publishable Key</label>
+          <input id="setSupaKey" class="input" type="password" placeholder="sb_publishable_..." autocomplete="off" />
+        </div>
+        <div class="toggle-row">
+          <span style="font-size:13px;font-weight:700;">Auto-Sync on Changes</span>
+          <label class="switch">
+            <input id="autoSyncChk" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-pri btn-sm" data-action="save-supa">Save</button>
+          <button class="btn btn-ghost btn-sm" data-action="test-supa">Test Connection</button>
+          <button class="btn btn-soft-acc btn-sm" data-action="push-supa">Push to Cloud</button>
+          <button class="btn btn-soft-green btn-sm" data-action="pull-supa">Pull from Cloud</button>
+        </div>
+        <details style="font-size:12px;">
+          <summary style="cursor:pointer;font-weight:700;color:var(--muted);">Supabase SQL Setup</summary>
+          <div style="margin-top:7px;display:flex;flex-direction:column;gap:6px;">
+            <pre id="sqlCode" class="sql-pre">create table if not exists hisab_state (
+  id text primary key,
+  data jsonb not null,
+  updated_at timestamptz default now()
+);
+alter table hisab_state enable row level security;
+create policy "allow_all" on hisab_state for all using (true) with check (true);</pre>
+            <button class="btn btn-ghost btn-xs" style="align-self:flex-start;" data-action="copy-sql">Copy SQL</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="card stack" style="gap:9px;">
+        <h3 class="card-title">Categories</h3>
         <form id="catForm" class="stack" style="gap:8px;">
-          <div class="g-2">
-            <input id="catName" class="input" type="text" required placeholder="Category name" />
-            <select id="catType" class="select">
-              <option value="expense">Expense</option>
-              <option value="income">Income</option>
-            </select>
+          <div class="g-2-always">
+            <div class="field"><label for="catName">Name</label><input id="catName" class="input" type="text" required placeholder="Category name" /></div>
+            <div class="field"><label for="catType">Type</label><select id="catType" class="select"><option value="expense">Expense</option><option value="income">Income</option></select></div>
           </div>
-          <div style="display:flex;gap:7px;align-items:center;">
-            <input id="catIcon" type="hidden" value="svg:tag" />
-            <button type="button" class="ico-trig" data-action="open-picker" data-inp="catIcon" data-prev="catIconPrev">
-              <span id="catIconPrev"></span><span>Icon</span>
-            </button>
-            <input id="catColor" class="input" type="color" value="#6366f1" style="width:46px;height:38px;padding:3px;" />
-            <button type="submit" class="btn btn-pri btn-sm" style="flex:1;height:38px;">+ Add Category</button>
+          <div class="g-2-always">
+            <div class="field"><label>Icon</label>
+              <input id="catIcon" type="hidden" value="svg:tag" />
+              <button type="button" class="ico-trig" style="width:100%;" data-action="open-picker" data-inp="catIcon" data-prev="catIconPrev">
+                <span id="catIconPrev"></span><span>Icon</span>
+              </button>
+            </div>
+            <div class="field"><label for="catColor">Color</label><input id="catColor" class="input" type="color" value="#6366f1" style="height:38px;padding:3px;" /></div>
           </div>
+          <button type="submit" class="btn btn-pri btn-sm">+ Add Category</button>
         </form>
         <div id="catList" class="list"></div>
-      </div>
-
-      <div class="card stack" style="gap:8px;">
-        <h3 class="card-title">Theme</h3>
-        <div class="seg">
-          <button type="button" id="th-system" class="seg-btn" data-action="set-theme" data-mode="system">System</button>
-          <button type="button" id="th-light" class="seg-btn" data-action="set-theme" data-mode="light">Light</button>
-          <button type="button" id="th-dark" class="seg-btn" data-action="set-theme" data-mode="dark">Dark</button>
-        </div>
-      </div>
-
-      <div class="g-2">
-        <div class="card stack" style="gap:9px;">
-          <div class="sec-head" style="margin-bottom:0;">
-            <h3 class="card-title">AI Agent Setup</h3>
-            <span id="aiPill" class="pill">Local AI</span>
-          </div>
-          <input id="setGemKey" class="input" type="password" placeholder="Gemini API Key" />
-          <div style="display:flex;gap:7px;">
-            <button type="button" class="btn btn-pri btn-sm" data-action="save-gem">Save</button>
-            <button type="button" id="testAiBtn" class="btn btn-soft-acc btn-sm" data-action="test-ai">Test AI</button>
-          </div>
-        </div>
-
-        <div class="card stack" style="gap:9px;">
-          <div class="sec-head" style="margin-bottom:0;">
-            <h3 class="card-title">Supabase Cloud Database</h3>
-            <span id="syncPill" class="pill">Offline</span>
-          </div>
-          <input id="setSupaUrl" class="input" type="url" placeholder="Project URL" />
-          <input id="setSupaKey" class="input" type="password" placeholder="Anon Key" />
-          <div class="toggle-row">
-            <span style="font-size:13px;font-weight:700;">Auto-Sync</span>
-            <label class="switch"><input id="autoSyncChk" type="checkbox" /><span class="slider"></span></label>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-ghost btn-sm" data-action="save-supa">Save</button>
-            <button type="button" id="testSupaBtn" class="btn btn-soft-green btn-sm" data-action="test-supa">Test Connection</button>
-            <button type="button" class="btn btn-pri btn-sm" data-action="push-supa">Push to Cloud</button>
-            <button type="button" class="btn btn-soft-acc btn-sm" data-action="pull-supa">Pull from Cloud</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-action="copy-sql">Copy SQL Script</button>
-          </div>
-          <pre id="sqlCode" class="sql-pre">CREATE TABLE IF NOT EXISTS public.hisab_state (
-  id TEXT PRIMARY KEY,
-  data JSONB NOT NULL,
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-ALTER TABLE public.hisab_state DISABLE ROW LEVEL SECURITY;
-GRANT USAGE ON SCHEMA public TO anon, authenticated;
-GRANT ALL ON TABLE public.hisab_state TO anon, authenticated;
-NOTIFY pgrst, 'reload schema';</pre>
-        </div>
       </div>
 
       <div class="card stack" style="gap:9px;">
         <h3 class="card-title">Data Management</h3>
         <div style="display:flex;gap:7px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-soft-green btn-sm" data-action="exp-csv">Export CSV</button>
-          <button type="button" class="btn btn-soft-acc btn-sm" data-action="exp-json">Export JSON</button>
-          <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
-            Import JSON<input id="impJson" type="file" accept=".json" style="display:none;" />
-          </label>
-          <button type="button" class="btn btn-pri btn-sm" data-action="dl-pwa">Download PWA Files</button>
+          <button class="btn btn-ghost btn-sm" data-action="exp-csv">Export CSV</button>
+          <button class="btn btn-ghost btn-sm" data-action="exp-json">Export Backup (JSON)</button>
+          <label class="btn btn-ghost btn-sm" style="cursor:pointer;">Import Backup<input id="impJson" type="file" accept="application/json" style="display:none;" /></label>
+          <button class="btn btn-soft-acc btn-sm" data-action="dl-pwa">Download PWA Files</button>
         </div>
-        <div style="display:flex;gap:7px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-soft-red btn-sm" data-action="clear-tx">Clear Transactions & Reset Balances</button>
-          <button type="button" class="btn btn-red btn-sm" data-action="factory-reset">Full Factory Reset</button>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--border);">
+          <button class="btn btn-soft-red btn-sm" data-action="clear-tx">Clear Transactions & Reset Balances</button>
+          <button class="btn btn-red btn-sm" data-action="factory-reset">Factory Reset</button>
         </div>
       </div>
     </section>
@@ -1233,6 +1338,8 @@ NOTIFY pgrst, 'reload schema';</pre>
       var privacyMode = false;
       var insightMo = null;
       var trendDays = 7;
+      var insSub = 'charts';
+      var stQuick = 'all';
 
       var SVGS = {
         bank: '<path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/>',
@@ -1438,6 +1545,41 @@ NOTIFY pgrst, 'reload schema';</pre>
         window.scrollTo(0, 0);
       }
 
+      function setInsSub(sub) {
+        insSub = sub || 'charts';
+        ['charts', 'statement', 'cfo'].forEach(function (s) {
+          var sec = $('insSec-' + s);
+          var btn = $('insSub-' + s);
+          if (sec) sec.classList.toggle('hidden', s !== insSub);
+          if (btn) btn.classList.toggle('active', s === insSub);
+        });
+      }
+
+      function setStatementQuick(range) {
+        stQuick = range || 'all';
+        ['all', 'today', 'month', 'lastmo', '30d'].forEach(function (r) {
+          var b = $('stQ-' + r);
+          if (b) b.classList.toggle('active', r === stQuick);
+        });
+        var td = todayStr(0);
+        if (range === 'today') {
+          $('stFrom').value = td; $('stTo').value = td;
+        } else if (range === 'month') {
+          $('stFrom').value = moPrefix() + '-01'; $('stTo').value = td;
+        } else if (range === 'lastmo') {
+          var pm = shiftMo(moPrefix(), -1);
+          var p = pm.split('-');
+          var lastDay = new Date(Number(p[0]), Number(p[1]), 0).getDate();
+          $('stFrom').value = pm + '-01';
+          $('stTo').value = pm + '-' + String(lastDay).padStart(2, '0');
+        } else if (range === '30d') {
+          $('stFrom').value = todayStr(-29); $('stTo').value = td;
+        } else {
+          $('stFrom').value = ''; $('stTo').value = '';
+        }
+        renderHistory();
+      }
+
       /* ==================== STATS ENGINE ==================== */
       function getStats(targetMo) {
         var td = todayStr(0);
@@ -1612,6 +1754,7 @@ NOTIFY pgrst, 'reload schema';</pre>
         popAccSel('qAcc', false);
         popAccSel('qToAcc', false);
         popAccSel('fAccount', true);
+        popAccSel('repAccount', true);
         popCatSel('fCategory', null, true);
         if (quickType !== 'transfer') popCatSel('qCat', quickType, false);
         checkQuickPerson();
@@ -1626,26 +1769,25 @@ NOTIFY pgrst, 'reload schema';</pre>
 
       function renderHome(st) {
         setTxt('homeTotalBal', fmt(st.totalLiquid));
-        var liquidCnt = state.accounts.filter(function (a) { return a.type !== 'Card'; }).length;
-        setTxt('homeTotalMeta', liquidCnt + ' Liquid Accounts (Excl. Udhaar)');
+        var liqCnt = state.accounts.filter(function (a) { return a.type !== 'Card'; }).length;
+        setTxt('homeTotalMeta', liqCnt + ' Liquid Accounts · Excl. Udhaar');
         setTxt('homeTodayExp', fmt(st.todayExp));
         setTxt('homeMonthExp', fmt(st.moExp));
 
-        var gridHtml = state.accounts.map(function (a) {
-          return '<div class="acc-mini" data-action="sel-acc-home" data-id="' + esc(a.id) + '" style="cursor:pointer;">' +
+        setHtml('homeAccGrid', state.accounts.map(function (a) {
+          return '<div class="acc-mini" style="cursor:pointer;" data-action="sel-acc-home" data-id="' + esc(a.id) + '">' +
             '<div class="top-bar" style="background:' + esc(a.color || '#4f46e5') + ';"></div>' +
             '<div class="acc-mini-top">' +
-              '<div class="acc-ico-box" style="color:' + esc(a.color || '#4f46e5') + ';">' + icoHTML(a.icon, 14) + '</div>' +
+              '<div class="acc-ico-box" style="color:' + esc(a.color || '#4f46e5') + ';">' + icoHTML(a.icon, 15) + '</div>' +
               '<div class="acc-mini-name">' + esc(a.name) + '</div>' +
             '</div>' +
             '<div class="acc-mini-bal">' + fmt(a.balance) + '</div>' +
           '</div>';
-        }).join('');
-        setHtml('homeAccGrid', gridHtml);
+        }).join(''));
 
         var recent = state.transactions.slice().sort(function (a, b) {
           return (b.date || '').localeCompare(a.date || '') || ((b.createdAt || 0) - (a.createdAt || 0));
-        }).slice(0, 6);
+        }).slice(0, 8);
         setHtml('homeLastTx', recent.length ? recent.map(txRowHTML).join('') : '<div class="empty">No transactions yet</div>');
       }
 
@@ -1653,67 +1795,54 @@ NOTIFY pgrst, 'reload schema';</pre>
         if (!selAccId || !state.accounts.some(function (a) { return a.id === selAccId; })) {
           selAccId = state.accounts[0] ? state.accounts[0].id : null;
         }
-        var html = state.accounts.map(function (a) {
-          var isCash = a.type === 'Cash' || a.name.toLowerCase().indexOf('cash') !== -1;
-          return '<div class="acc-card ' + (a.id === selAccId ? 'selected' : '') + '" data-action="sel-acc" data-id="' + esc(a.id) + '">' +
+        setHtml('accGrid', state.accounts.map(function (a) {
+          var isSel = a.id === selAccId;
+          return '<div class="acc-card ' + (isSel ? 'selected' : '') + '" data-action="sel-acc" data-id="' + esc(a.id) + '">' +
             '<div class="top-bar" style="background:' + esc(a.color || '#4f46e5') + ';"></div>' +
             '<div class="acc-card-h">' +
               '<div style="display:flex;align-items:center;gap:7px;min-width:0;">' +
                 '<div class="acc-ico-box" style="color:' + esc(a.color || '#4f46e5') + ';">' + icoHTML(a.icon, 15) + '</div>' +
-                '<div style="min-width:0;">' +
-                  '<div class="row-title">' + esc(a.name) + '</div>' +
-                  '<span class="pill">' + esc(a.type) + '</span>' +
-                '</div>' +
+                '<div style="min-width:0;"><div class="row-title">' + esc(a.name) + '</div><span class="pill">' + esc(a.type) + '</span></div>' +
               '</div>' +
               '<div style="display:flex;gap:3px;">' +
-                (isCash ? '<button class="ico-btn" data-action="open-match-cash" data-id="' + esc(a.id) + '" title="Match Pocket Cash">💵</button>' : '') +
+                (a.type === 'Cash' ? '<button class="ico-btn" data-action="open-match-cash" data-id="' + esc(a.id) + '" title="Match Pocket Cash">💵</button>' : '') +
                 '<button class="ico-btn" data-action="edit-acc" data-id="' + esc(a.id) + '" title="Edit">✏️</button>' +
                 (state.accounts.length > 1 ? '<button class="ico-btn" data-action="del-acc" data-id="' + esc(a.id) + '" title="Delete">🗑️</button>' : '') +
               '</div>' +
             '</div>' +
             '<div class="acc-card-bal">' + fmt(a.balance) + '</div>' +
           '</div>';
-        }).join('');
-        setHtml('accGrid', html);
+        }).join(''));
         renderPassbook();
       }
 
       function renderPassbook() {
         var acc = getAcc(selAccId);
-        setHtml('pbIcon', icoHTML(acc.icon, 15));
+        setHtml('pbIcon', '<span style="color:' + esc(acc.color) + ';">' + icoHTML(acc.icon, 16) + '</span>');
         setTxt('pbName', acc.name);
         setTxt('pbType', acc.type);
+        setTxt('pbBal', fmt(acc.balance));
 
         ['all', 'inflow', 'outflow'].forEach(function (f) {
           var b = $('pbF-' + f);
-          if (b) { b.classList.toggle('btn-pri', pbFilter === f); b.classList.toggle('btn-ghost', pbFilter !== f); }
+          if (b) b.className = 'btn btn-sm ' + (pbFilter === f ? 'btn-pri' : 'btn-ghost');
         });
 
         var inflow = 0, outflow = 0;
         var list = state.transactions.filter(function (t) {
-          var isIn = false, isOut = false;
-          if (t.accountId === acc.id) {
-            if (t.type === 'income' || t.type === 'udhaar_borrowed' || (t.type === 'udhaar_settle' && t.direction === 'receive')) isIn = true;
-            else isOut = true;
-          } else if (t.type === 'transfer' && t.toAccountId === acc.id) {
-            isIn = true;
-          } else return false;
-
-          if (isIn) inflow += Number(t.amount) || 0;
-          if (isOut) outflow += Number(t.amount) || 0;
-
+          if (t.accountId !== acc.id && t.toAccountId !== acc.id) return false;
+          var amt = Number(t.amount) || 0;
+          var isIn = (t.type === 'income' || t.type === 'udhaar_borrowed' || (t.type === 'udhaar_settle' && t.direction === 'receive') || (t.type === 'transfer' && t.toAccountId === acc.id));
+          if (isIn) inflow += amt; else outflow += amt;
           if (pbFilter === 'inflow') return isIn;
-          if (pbFilter === 'outflow') return isOut;
+          if (pbFilter === 'outflow') return !isIn;
           return true;
-        }).sort(function (a, b) {
-          return (b.date || '').localeCompare(a.date || '') || ((b.createdAt || 0) - (a.createdAt || 0));
-        });
+        }).sort(function (a, b) { return (b.date || '').localeCompare(a.date || '') || ((b.createdAt || 0) - (a.createdAt || 0)); });
 
         setTxt('pbIn', '+' + fmt(inflow));
         setTxt('pbOut', '-' + fmt(outflow));
-        setTxt('pbBal', fmt(acc.balance));
         setTxt('pbCnt', String(list.length));
-        setHtml('pbList', list.length ? list.map(txRowHTML).join('') : '<div class="empty">No entries in this passbook</div>');
+        setHtml('pbList', list.length ? list.map(txRowHTML).join('') : '<div class="empty">No transactions in this account</div>');
       }
 
       function renderLenDen(st) {
@@ -1722,35 +1851,23 @@ NOTIFY pgrst, 'reload schema';</pre>
 
         ['pending', 'settled'].forEach(function (f) {
           var b = $('ldTab-' + f);
-          if (b) { b.classList.toggle('btn-pri', ldFilter === f); b.classList.toggle('btn-ghost', ldFilter !== f); }
+          if (b) b.className = 'btn btn-sm ' + (ldFilter === f ? 'btn-pri' : 'btn-ghost');
         });
 
-        var recPend = state.udhaars.filter(function (u) { return u.status === 'pending' && u.direction === 'receive' && getUdhaarRem(u) > 0; });
-        setTxt('ldRemCnt', String(recPend.length));
-        setHtml('ldRemList', recPend.length ? recPend.map(function (u) {
-          var rem = getUdhaarRem(u);
-          var d = daysAgo(u.date);
+        var rems = state.udhaars.filter(function (u) { return u.status === 'pending' && u.direction === 'receive' && getUdhaarRem(u) > 0; });
+        setTxt('ldRemCnt', String(rems.length));
+        setHtml('ldRemList', rems.length ? rems.map(function (u) {
           return '<div class="row">' +
-            '<div class="row-l"><div class="row-info">' +
-              '<div class="row-title">' + esc(u.personName) + '</div>' +
-              '<div class="row-meta"><span class="pill pill-amber">' + d + 'd pending</span><span>' + esc(u.note || u.date || '') + '</span></div>' +
-            '</div></div>' +
-            '<div class="row-r">' +
-              '<span class="tx-amt t-green">' + fmt(rem) + '</span>' +
-              '<button class="btn btn-soft-green btn-xs" data-action="open-settle" data-id="' + esc(u.id) + '">Receive</button>' +
-            '</div>' +
+            '<div class="row-l"><div class="row-info"><div class="row-title">' + esc(u.personName) + '</div><div class="row-meta"><span>' + daysAgo(u.date) + 'd pending</span>' + (u.note ? '<span>· ' + esc(u.note) + '</span>' : '') + '</div></div></div>' +
+            '<div class="row-r"><span class="tx-amt t-green">' + fmt(getUdhaarRem(u)) + '</span><button class="btn btn-soft-green btn-xs" data-action="open-settle" data-id="' + esc(u.id) + '">Receive</button></div>' +
           '</div>';
         }).join('') : '<div class="empty">No pending collections</div>');
 
-        var list = state.udhaars.filter(function (u) { return u.status === ldFilter; }).sort(function (a, b) {
-          return (b.date || '').localeCompare(a.date || '');
-        });
+        var list = state.udhaars.filter(function (u) { return u.status === ldFilter; });
         setHtml('ldList', list.length ? list.map(function (u) {
           var isR = u.direction === 'receive';
           var rem = getUdhaarRem(u);
-          var settledAmt = Number(u.settledAmount) || 0;
-          var partialPill = (u.status === 'pending' && settledAmt > 0)
-            ? '<span class="pill pill-green">' + fmt(settledAmt) + ' / ' + fmt(u.amount) + ' done</span>' : '';
+          var done = Number(u.settledAmount) || 0;
           return '<div class="row">' +
             '<div class="row-l">' +
               '<div class="tx-ico" style="color:' + (isR ? 'var(--green)' : 'var(--red)') + ';">' + icoHTML('svg:users', 16) + '</div>' +
@@ -1759,56 +1876,138 @@ NOTIFY pgrst, 'reload schema';</pre>
                 '<div class="row-meta">' +
                   '<span class="pill ' + (isR ? 'pill-green' : 'pill-red') + '">' + (isR ? 'Lene Hain' : 'Dene Hain') + '</span>' +
                   '<span>' + esc(u.date || '') + '</span>' +
-                  partialPill +
-                  (u.note ? '<span>' + esc(u.note) + '</span>' : '') +
+                  (done > 0 && u.status === 'pending' ? '<span class="pill pill-amber">' + fmt(done) + ' / ' + fmt(u.amount) + ' done</span>' : '') +
+                  (u.note ? '<span>· ' + esc(u.note) + '</span>' : '') +
                 '</div>' +
               '</div>' +
             '</div>' +
             '<div class="row-r">' +
               '<span class="tx-amt ' + (isR ? 't-green' : 't-red') + '">' + fmt(u.status === 'pending' ? rem : u.amount) + '</span>' +
-              (u.status === 'pending'
-                ? '<button class="btn btn-green btn-xs" data-action="open-settle" data-id="' + esc(u.id) + '">' + (isR ? 'Receive & Settle' : 'Pay & Settle') + '</button>'
-                : '<span class="pill pill-green">Settled</span>') +
-              '<button class="ico-btn" data-action="del-udhaar" data-id="' + esc(u.id) + '" title="Delete">🗑️</button>' +
+              (u.status === 'pending' ? '<button class="btn ' + (isR ? 'btn-soft-green' : 'btn-soft-red') + ' btn-xs" data-action="open-settle" data-id="' + esc(u.id) + '">' + (isR ? 'Receive & Settle' : 'Pay & Settle') + '</button>' : '<span class="pill pill-green">Settled</span>') +
+              '<button class="ico-btn" data-action="del-udhaar" data-id="' + esc(u.id) + '">🗑️</button>' +
             '</div>' +
           '</div>';
-        }).join('') : '<div class="empty">No ' + ldFilter + ' records</div>');
+        }).join('') : '<div class="empty">No ' + esc(ldFilter) + ' records</div>');
+      }
+
+      function getReportContext() {
+        var period = ($('repPeriod') && $('repPeriod').value) || 'month';
+        var accId = ($('repAccount') && $('repAccount').value) || 'all';
+        var curMo = insightMo || moPrefix();
+        var from = '', to = '', label = moLabel(curMo);
+
+        if ($('repMoNavWrap')) $('repMoNavWrap').classList.toggle('hidden', period !== 'month');
+        if ($('repCustomDates')) $('repCustomDates').classList.toggle('hidden', period !== 'custom');
+
+        if (period === 'month') {
+          var p = curMo.split('-');
+          var ld = new Date(Number(p[0]), Number(p[1]), 0).getDate();
+          from = curMo + '-01'; to = curMo + '-' + String(ld).padStart(2, '0');
+          label = moLabel(curMo);
+        } else if (period === '3m') {
+          from = shiftMo(moPrefix(), -2) + '-01'; to = todayStr(0); label = 'Last 3 Months';
+        } else if (period === '6m') {
+          from = shiftMo(moPrefix(), -5) + '-01'; to = todayStr(0); label = 'Last 6 Months';
+        } else if (period === 'year') {
+          var yr = String(new Date().getFullYear());
+          from = yr + '-01-01'; to = yr + '-12-31'; label = 'Year ' + yr;
+        } else if (period === 'custom') {
+          from = ($('repFrom') && $('repFrom').value) || '';
+          to = ($('repTo') && $('repTo').value) || '';
+          label = (from || 'Start') + ' to ' + (to || 'Today');
+        } else {
+          label = 'All Time';
+        }
+
+        var inc = 0, exp = 0, catExp = {}, accExp = {}, expTxs = [];
+        state.transactions.forEach(function (t) {
+          if (accId !== 'all' && t.accountId !== accId && t.toAccountId !== accId) return;
+          if (from && (t.date || '') < from) return;
+          if (to && (t.date || '') > to) return;
+          var amt = Number(t.amount) || 0;
+          if (t.type === 'income') inc += amt;
+          else if (t.type === 'expense') {
+            exp += amt;
+            if (t.categoryId) catExp[t.categoryId] = (catExp[t.categoryId] || 0) + amt;
+            accExp[t.accountId] = (accExp[t.accountId] || 0) + amt;
+            expTxs.push(t);
+          }
+        });
+
+        expTxs.sort(function (a, b) { return (Number(b.amount) || 0) - (Number(a.amount) || 0); });
+        var daysSpan = 30;
+        if (from && to) {
+          var d1 = new Date(from + 'T00:00:00'), d2 = new Date(to + 'T00:00:00');
+          daysSpan = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
+        }
+        return {
+          period: period, accId: accId, accName: accId === 'all' ? 'All Accounts' : getAcc(accId).name,
+          from: from, to: to, label: label, inc: inc, exp: exp, net: inc - exp,
+          catExp: catExp, accExp: accExp, topExp: expTxs.slice(0, 5), avgDay: exp / daysSpan
+        };
       }
 
       function renderInsights(st) {
         if (!insightMo) insightMo = moPrefix();
+        var rep = getReportContext();
         setTxt('insMoLbl', moLabel(st.curMo));
-        setTxt('insMoInc', fmt(st.moInc));
-        setTxt('insMoExp', fmt(st.moExp));
-        var netSav = st.moInc - st.moExp;
+        setTxt('repPeriodSub', rep.label + ' · ' + rep.accName);
+        setTxt('insMoInc', fmt(rep.inc));
+        setTxt('insMoExp', fmt(rep.exp));
         var savEl = $('insMoSav');
         if (savEl) {
-          savEl.textContent = fmt(netSav);
-          savEl.className = 'pb-val ' + (netSav >= 0 ? 't-green' : 't-red');
+          savEl.textContent = fmt(rep.net);
+          savEl.className = 'pb-val ' + (rep.net >= 0 ? 't-green' : 't-red');
         }
 
-        // MoM comparison + savings rate
-        var savRate = st.moInc > 0 ? Math.round((netSav / st.moInc) * 100) : 0;
-        var momTxt = 'No previous month data';
-        if (st.prevExp > 0) {
+        // MoM comparison + savings rate + avg daily
+        var savRate = rep.inc > 0 ? Math.round((rep.net / rep.inc) * 100) : 0;
+        var momTxt = 'Avg Daily Spend: <strong>' + fmt(rep.avgDay) + '</strong>';
+        if (rep.period === 'month' && rep.accId === 'all' && st.prevExp > 0) {
           var diffPct = Math.round(((st.moExp - st.prevExp) / st.prevExp) * 100);
-          momTxt = diffPct <= 0
-            ? '<span class="t-green">↓ ' + Math.abs(diffPct) + '% less spend vs ' + moLabel(st.prevMo) + '</span>'
-            : '<span class="t-red">↑ ' + diffPct + '% more spend vs ' + moLabel(st.prevMo) + '</span>';
+          momTxt = (diffPct <= 0
+            ? '<span class="t-green">↓ ' + Math.abs(diffPct) + '% vs ' + moLabel(st.prevMo) + '</span>'
+            : '<span class="t-red">↑ ' + diffPct + '% vs ' + moLabel(st.prevMo) + '</span>') +
+            ' · Avg ' + fmt(rep.avgDay) + '/d';
         }
         setHtml('insMomStrip', '<span>' + momTxt + '</span><span class="pill ' + (savRate >= 20 ? 'pill-green' : 'pill-amber') + '">Savings Rate: ' + savRate + '%</span>');
 
-        // Daily Safe-to-Spend
+        // Spend by Account Split
+        var accIds = Object.keys(rep.accExp).sort(function (a, b) { return rep.accExp[b] - rep.accExp[a]; });
+        setHtml('repAccSplit', accIds.length ? accIds.map(function (aid) {
+          var a = getAcc(aid);
+          var v = rep.accExp[aid];
+          var pct = rep.exp > 0 ? Math.round((v / rep.exp) * 100) : 0;
+          return '<div class="rep-bar-row">' +
+            '<div class="rep-bar-top"><span>' + esc(a.name) + ' <span class="pill">' + pct + '%</span></span><span>' + fmt(v) + '</span></div>' +
+            '<div class="rep-bar-track"><div class="rep-bar-fill" style="width:' + pct + '%;background:' + esc(a.color || '#4f46e5') + ';"></div></div>' +
+          '</div>';
+        }).join('') : '<div class="empty">No expenses in this period</div>');
+
+        // Top 5 Biggest Expenses
+        setHtml('repTopExp', rep.topExp.length ? rep.topExp.map(function (t) {
+          var c = t.categoryId ? getCat(t.categoryId) : null;
+          return '<div class="row">' +
+            '<div class="row-l">' +
+              '<div class="tx-ico" style="color:' + esc(c ? c.color : '#64748b') + ';">' + icoHTML(c ? c.icon : 'svg:tag', 15) + '</div>' +
+              '<div class="row-info"><div class="row-title">' + esc(t.note || (c ? c.name : 'Expense')) + '</div><div class="row-meta"><span>' + esc(t.date) + '</span><span class="pill">' + esc(getAcc(t.accountId).name) + '</span></div></div>' +
+            '</div>' +
+            '<div class="row-r"><span class="tx-amt t-red">-' + fmt(t.amount) + '</span></div>' +
+          '</div>';
+        }).join('') : '<div class="empty">No expenses in this period</div>');
+
+        // Daily Safe-to-Spend (Current Month CFO)
+        var cfoSt = getStats(moPrefix());
         var now = new Date();
         var daysInMo = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
         var daysLeft = Math.max(1, daysInMo - now.getDate() + 1);
-        var effBudget = st.totalBudget > 0 ? st.totalBudget : (st.moInc > 0 ? st.moInc * 0.7 : 20000);
-        var remBud = Math.max(0, effBudget - st.moExp);
+        var effBudget = cfoSt.totalBudget > 0 ? cfoSt.totalBudget : (cfoSt.moInc > 0 ? cfoSt.moInc * 0.7 : 20000);
+        var remBud = Math.max(0, effBudget - cfoSt.moExp);
         var safeDaily = remBud / daysLeft;
-        var usedPct = effBudget > 0 ? Math.min(100, Math.round((st.moExp / effBudget) * 100)) : 0;
+        var usedPct = effBudget > 0 ? Math.min(100, Math.round((cfoSt.moExp / effBudget) * 100)) : 0;
         setTxt('safeDays', daysLeft + 'd left');
         setTxt('safeVal', fmt(safeDaily) + ' / day');
-        setTxt('safeMeta', 'Budget ' + fmt(effBudget) + ' · Spent ' + fmt(st.moExp));
+        setTxt('safeMeta', 'Budget ' + fmt(effBudget) + ' · Spent ' + fmt(cfoSt.moExp));
         var sf = $('safeFill');
         if (sf) {
           sf.style.width = usedPct + '%';
@@ -1816,10 +2015,11 @@ NOTIFY pgrst, 'reload schema';</pre>
         }
 
         // Financial Health Score
+        var cfoSavRate = cfoSt.moInc > 0 ? Math.round(((cfoSt.moInc - cfoSt.moExp) / cfoSt.moInc) * 100) : 0;
         var score = 60;
-        if (savRate >= 25) score += 25;
-        else if (savRate >= 10) score += 15;
-        else if (netSav < 0) score -= 15;
+        if (cfoSavRate >= 25) score += 25;
+        else if (cfoSavRate >= 10) score += 15;
+        else if (cfoSt.moInc - cfoSt.moExp < 0) score -= 15;
         if (usedPct <= 80) score += 15;
         else if (usedPct > 100) score -= 15;
         score = Math.max(10, Math.min(100, score));
@@ -1836,15 +2036,15 @@ NOTIFY pgrst, 'reload schema';</pre>
         }
         setHtml('healthInfo',
           '<div>Budget used: <strong>' + usedPct + '%</strong></div>' +
-          '<div>Savings rate: <strong>' + savRate + '%</strong></div>' +
-          '<div>Fixed bills due: <strong>' + st.dueFixed.length + '</strong></div>'
+          '<div>Savings rate: <strong>' + cfoSavRate + '%</strong></div>' +
+          '<div>Fixed bills due: <strong>' + cfoSt.dueFixed.length + '</strong></div>'
         );
 
         // Leak & Duplicate Detector
         var alerts = [];
         state.categories.forEach(function (c) {
           if (c.type === 'expense' && Number(c.budget) > 0) {
-            var sp = st.catExp[c.id] || 0;
+            var sp = cfoSt.catExp[c.id] || 0;
             var p = Math.round((sp / Number(c.budget)) * 100);
             if (p >= 85) alerts.push({ icon: '⚠️', title: c.name + ' at ' + p + '% of budget', sub: fmt(sp) + ' / ' + fmt(c.budget) });
           }
@@ -1884,7 +2084,7 @@ NOTIFY pgrst, 'reload schema';</pre>
         // Monthly Budgets
         var expCats = state.categories.filter(function (c) { return c.type === 'expense' && !c.isUdhaar; });
         setHtml('budgetsList', expCats.map(function (c) {
-          var sp = st.catExp[c.id] || 0;
+          var sp = cfoSt.catExp[c.id] || 0;
           var bud = Number(c.budget) || 0;
           var pct = bud > 0 ? Math.min(100, Math.round((sp / bud) * 100)) : 0;
           var cls = pct > 90 ? 'f-red' : (pct > 70 ? 'f-amber' : 'f-green');
@@ -1900,28 +2100,29 @@ NOTIFY pgrst, 'reload schema';</pre>
           '</div>';
         }).join(''));
 
-        // Charts
-        renderIncExpChart(st.curMo);
-        renderDonut(st);
-        renderDailyBar();
+        // Charts (using active report filter)
+        renderIncExpChart(st.curMo, rep.accId);
+        renderDonut({ catExp: rep.catExp, label: rep.label });
+        renderDailyBar(rep.accId);
 
         // AI Smart Insights Summary
-        var topCatId = Object.keys(st.catExp).sort(function (a, b) { return st.catExp[b] - st.catExp[a]; })[0];
+        var topCatId = Object.keys(cfoSt.catExp).sort(function (a, b) { return cfoSt.catExp[b] - cfoSt.catExp[a]; })[0];
         var lines = [
-          '<div>• <strong>' + moLabel(st.curMo) + ' Summary:</strong> Income ' + fmt(st.moInc) + ', Expense ' + fmt(st.moExp) + ', Savings ' + fmt(netSav) + '.</div>',
-          topCatId ? '<div>• <strong>Top Expense:</strong> ' + esc(getCat(topCatId).name) + ' (' + fmt(st.catExp[topCatId]) + ').</div>' : '<div>• Add expenses to unlock category insights.</div>',
+          '<div>• <strong>' + moLabel(cfoSt.curMo) + ' Summary:</strong> Income ' + fmt(cfoSt.moInc) + ', Expense ' + fmt(cfoSt.moExp) + ', Savings ' + fmt(cfoSt.moInc - cfoSt.moExp) + '.</div>',
+          topCatId ? '<div>• <strong>Top Expense:</strong> ' + esc(getCat(topCatId).name) + ' (' + fmt(cfoSt.catExp[topCatId]) + ').</div>' : '<div>• Add expenses to unlock category insights.</div>',
           '<div>• <strong>Safe Daily Limit:</strong> Try to keep daily spend under <strong>' + fmt(safeDaily) + '</strong>.</div>'
         ];
         setHtml('aiInsightBox', lines.join(''));
       }
 
       /* ==================== CHARTS ==================== */
-      function renderIncExpChart(baseMo) {
+      function renderIncExpChart(baseMo, accId) {
         var mos = [];
         for (var i = 5; i >= 0; i--) {
           var ym = shiftMo(baseMo, -i);
           var inc = 0, exp = 0;
           state.transactions.forEach(function (t) {
+            if (accId && accId !== 'all' && t.accountId !== accId) return;
             if ((t.date || '').slice(0, 7) === ym) {
               if (t.type === 'income') inc += Number(t.amount) || 0;
               else if (t.type === 'expense') exp += Number(t.amount) || 0;
@@ -1930,15 +2131,18 @@ NOTIFY pgrst, 'reload schema';</pre>
           mos.push({ lbl: MONTHS[Number(ym.split('-')[1]) - 1], inc: inc, exp: exp });
         }
         var maxV = Math.max(100, mos.reduce(function (m, x) { return Math.max(m, x.inc, x.exp); }, 0));
-        var W = 360, H = 140, barW = 14, gap = 58;
-        var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:460px;height:auto;">';
+        var W = 360, H = 148, barW = 14, gap = 58;
+        var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:480px;height:auto;">';
+        svg += '<line x1="10" y1="30" x2="350" y2="30" stroke="var(--border)" stroke-dasharray="3 3"/>';
+        svg += '<line x1="10" y1="72" x2="350" y2="72" stroke="var(--border)" stroke-dasharray="3 3"/>';
+        svg += '<line x1="10" y1="114" x2="350" y2="114" stroke="var(--border)"/>';
         mos.forEach(function (m, idx) {
           var x = 18 + idx * gap;
-          var ih = Math.round((m.inc / maxV) * 96);
-          var eh = Math.round((m.exp / maxV) * 96);
-          svg += '<rect x="' + x + '" y="' + (112 - ih) + '" width="' + barW + '" height="' + Math.max(2, ih) + '" rx="4" fill="#10b981"/>';
-          svg += '<rect x="' + (x + barW + 4) + '" y="' + (112 - eh) + '" width="' + barW + '" height="' + Math.max(2, eh) + '" rx="4" fill="#f43f5e"/>';
-          svg += '<text x="' + (x + barW + 2) + '" y="130" text-anchor="middle" fill="var(--muted)" font-size="10" font-weight="700">' + m.lbl + '</text>';
+          var ih = Math.round((m.inc / maxV) * 92);
+          var eh = Math.round((m.exp / maxV) * 92);
+          svg += '<rect x="' + x + '" y="' + (114 - ih) + '" width="' + barW + '" height="' + Math.max(2, ih) + '" rx="4" fill="#10b981"><title>' + m.lbl + ' Income: ' + fmt(m.inc) + '</title></rect>';
+          svg += '<rect x="' + (x + barW + 4) + '" y="' + (114 - eh) + '" width="' + barW + '" height="' + Math.max(2, eh) + '" rx="4" fill="#f43f5e"><title>' + m.lbl + ' Expense: ' + fmt(m.exp) + '</title></rect>';
+          svg += '<text x="' + (x + barW + 2) + '" y="134" text-anchor="middle" fill="var(--muted)" font-size="10" font-weight="700">' + m.lbl + '</text>';
         });
         svg += '</svg>';
         setHtml('incExpWrap', svg);
@@ -1951,7 +2155,7 @@ NOTIFY pgrst, 'reload schema';</pre>
         }).filter(function (x) { return x.val > 0; }).sort(function (a, b) { return b.val - a.val; });
 
         var tot = entries.reduce(function (s, x) { return s + x.val; }, 0);
-        if (!tot) { setHtml('donutWrap', '<div class="empty">No expenses in ' + moLabel(st.curMo) + '</div>'); return; }
+        if (!tot) { setHtml('donutWrap', '<div class="empty">No expenses in ' + esc(st.label || '') + '</div>'); return; }
 
         var C = 2 * Math.PI * 38;
         var offset = 0;
@@ -1965,15 +2169,18 @@ NOTIFY pgrst, 'reload schema';</pre>
         var svg = '<svg viewBox="0 0 100 100" width="146" height="146" style="transform:rotate(-90deg);">' + segs +
           '<text x="50" y="52" text-anchor="middle" fill="var(--text)" font-size="10" font-weight="800" transform="rotate(90 50 50)">' + esc(fmt(tot)) + '</text></svg>';
 
-        var leg = '<div class="legend">' + entries.map(function (e) {
+        var bars = '<div style="width:100%;">' + entries.slice(0, 6).map(function (e) {
           var pct = Math.round((e.val / tot) * 100);
-          return '<div class="leg-item"><span class="leg-dot" style="background:' + esc(e.color) + ';"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(e.name) + ' (' + pct + '%)</span></div>';
+          return '<div class="rep-bar-row">' +
+            '<div class="rep-bar-top"><span style="display:flex;align-items:center;gap:6px;"><span class="leg-dot" style="background:' + esc(e.color) + ';"></span>' + esc(e.name) + ' (' + pct + '%)</span><span>' + fmt(e.val) + '</span></div>' +
+            '<div class="rep-bar-track"><div class="rep-bar-fill" style="width:' + pct + '%;background:' + esc(e.color) + ';"></div></div>' +
+          '</div>';
         }).join('') + '</div>';
 
-        setHtml('donutWrap', svg + leg);
+        setHtml('donutWrap', svg + bars);
       }
 
-      function renderDailyBar() {
+      function renderDailyBar(accId) {
         setTxt('trendTitle', 'Daily Spend (' + trendDays + 'D)');
         $('trBtn7').className = 'btn btn-xs ' + (trendDays === 7 ? 'btn-pri' : 'btn-ghost');
         $('trBtn30').className = 'btn btn-xs ' + (trendDays === 30 ? 'btn-pri' : 'btn-ghost');
@@ -1983,21 +2190,23 @@ NOTIFY pgrst, 'reload schema';</pre>
           var ds = todayStr(-i);
           var sum = 0;
           state.transactions.forEach(function (t) {
+            if (accId && accId !== 'all' && t.accountId !== accId) return;
             if (t.type === 'expense' && t.date === ds) sum += Number(t.amount) || 0;
           });
           days.push({ lbl: ds.slice(8), val: sum });
         }
         var maxV = Math.max(100, days.reduce(function (m, x) { return Math.max(m, x.val); }, 0));
-        var W = 320, H = 135;
+        var W = 320, H = 138;
         var slot = (W - 16) / days.length;
         var bw = Math.max(4, Math.min(24, slot - 4));
         var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:380px;height:auto;">';
         days.forEach(function (d, idx) {
           var x = 8 + idx * slot + (slot - bw) / 2;
           var h = Math.round((d.val / maxV) * 95);
-          svg += '<rect x="' + x.toFixed(1) + '" y="' + (110 - h) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(2, h) + '" rx="3" fill="var(--accent)"/>';
+          var isPeak = d.val > 0 && d.val === maxV;
+          svg += '<rect x="' + x.toFixed(1) + '" y="' + (110 - h) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(2, h) + '" rx="3" fill="' + (isPeak ? '#f43f5e' : 'var(--accent)') + '"><title>' + d.lbl + ': ' + fmt(d.val) + '</title></rect>';
           if (trendDays === 7 || idx % 5 === 0 || idx === days.length - 1) {
-            svg += '<text x="' + (x + bw / 2).toFixed(1) + '" y="126" text-anchor="middle" fill="var(--muted)" font-size="9" font-weight="700">' + d.lbl + '</text>';
+            svg += '<text x="' + (x + bw / 2).toFixed(1) + '" y="128" text-anchor="middle" fill="var(--muted)" font-size="9" font-weight="700">' + d.lbl + '</text>';
           }
         });
         svg += '</svg>';
@@ -2005,18 +2214,42 @@ NOTIFY pgrst, 'reload schema';</pre>
       }
 
       function printMonthlyReport() {
-        var st = getStats(insightMo || moPrefix());
-        var rows = Object.keys(st.catExp).map(function (id) {
-          return '<tr><td>' + esc(getCat(id).name) + '</td><td style="text-align:right;font-weight:700;">' + fmtRaw(st.catExp[id]) + '</td></tr>';
-        }).join('') || '<tr><td colspan="2">No expenses</td></tr>';
+        var rep = getReportContext();
+        var savRate = rep.inc > 0 ? Math.round((rep.net / rep.inc) * 100) : 0;
+        var catRows = Object.keys(rep.catExp).sort(function (a, b) { return rep.catExp[b] - rep.catExp[a]; }).map(function (id) {
+          var c = getCat(id), v = rep.catExp[id];
+          var pct = rep.exp > 0 ? Math.round((v / rep.exp) * 100) : 0;
+          return '<tr><td><strong>' + esc(c.name) + '</strong></td>' +
+            '<td style="width:40%;"><div style="background:#e2e8f0;height:8px;border-radius:99px;overflow:hidden;"><div style="width:' + pct + '%;height:100%;background:' + esc(c.color || '#4f46e5') + ';"></div></div></td>' +
+            '<td style="text-align:right;">' + pct + '%</td>' +
+            '<td style="text-align:right;font-weight:700;">' + fmtRaw(v) + '</td></tr>';
+        }).join('') || '<tr><td colspan="4">No expenses in this period</td></tr>';
+
+        var topRows = rep.topExp.map(function (t) {
+          return '<tr><td>' + esc(t.date) + '</td><td>' + esc(t.note || (t.categoryId ? getCat(t.categoryId).name : 'Expense')) + '</td><td>' + esc(getAcc(t.accountId).name) + '</td><td style="text-align:right;font-weight:700;color:#e11d48;">' + fmtRaw(t.amount) + '</td></tr>';
+        }).join('') || '<tr><td colspan="4">No expenses</td></tr>';
+
         var accRows = state.accounts.map(function (a) {
           return '<tr><td>' + esc(a.name) + ' (' + esc(a.type) + ')</td><td style="text-align:right;font-weight:700;">' + fmtRaw(a.balance) + '</td></tr>';
         }).join('');
-        var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>HisabAI Report - ' + moLabel(st.curMo) + '</title>' +
-          '<style>body{font-family:sans-serif;padding:24px;color:#0f172a;max-width:700px;margin:0 auto}h1{margin:0 0 6px}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left}.grid{display:flex;gap:12px;margin:14px 0}.box{flex:1;padding:12px;border:1px solid #e2e8f0;border-radius:10px}@media print{.noprint{display:none}}</style></head><body>' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;"><h1>HisabAI Monthly Report — ' + moLabel(st.curMo) + '</h1><button class="noprint" onclick="window.print()" style="padding:8px 14px;background:#4f46e5;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;">Print / Save PDF</button></div>' +
-          '<div class="grid"><div class="box"><div>Income</div><h2>' + fmtRaw(st.moInc) + '</h2></div><div class="box"><div>Expense</div><h2>' + fmtRaw(st.moExp) + '</h2></div><div class="box"><div>Net Savings</div><h2>' + fmtRaw(st.moInc - st.moExp) + '</h2></div></div>' +
-          '<h3>Category Breakdown</h3><table><thead><tr><th>Category</th><th style="text-align:right">Spent</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+
+        var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>HisabAI Report — ' + esc(rep.label) + '</title>' +
+          '<style>body{font-family:-apple-system,Segoe UI,sans-serif;padding:24px;color:#0f172a;max-width:780px;margin:0 auto;background:#fff}' +
+          '.banner{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;padding:18px 22px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}' +
+          '.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}' +
+          '.box{padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc}.box small{color:#64748b;font-weight:700;text-transform:uppercase;font-size:10px}.box h2{margin:4px 0 0;font-size:19px}' +
+          'h3{margin:18px 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:#475569}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left}th{background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase}' +
+          '@media print{.noprint{display:none}body{padding:0}}</style></head><body>' +
+          '<div class="banner"><div><h1 style="margin:0;font-size:20px;">₹ HisabAI Financial Report</h1><div style="font-size:12px;opacity:.9;margin-top:3px;">Period: ' + esc(rep.label) + ' · Account: ' + esc(rep.accName) + '</div></div>' +
+          '<button class="noprint" onclick="window.print()" style="padding:8px 14px;background:#fff;color:#4f46e5;border:none;border-radius:8px;cursor:pointer;font-weight:800;">Print / Save PDF</button></div>' +
+          '<div class="grid">' +
+            '<div class="box"><small>Income</small><h2 style="color:#059669;">' + fmtRaw(rep.inc) + '</h2></div>' +
+            '<div class="box"><small>Expense</small><h2 style="color:#e11d48;">' + fmtRaw(rep.exp) + '</h2></div>' +
+            '<div class="box"><small>Net Savings</small><h2 style="color:#4f46e5;">' + fmtRaw(rep.net) + '</h2></div>' +
+            '<div class="box"><small>Savings Rate</small><h2>' + savRate + '%</h2></div>' +
+          '</div>' +
+          '<h3>Category Spending Breakdown</h3><table><thead><tr><th>Category</th><th>Share</th><th style="text-align:right">%</th><th style="text-align:right">Amount</th></tr></thead><tbody>' + catRows + '</tbody></table>' +
+          '<h3>Top 5 Biggest Expenses</h3><table><thead><tr><th>Date</th><th>Particulars</th><th>Account</th><th style="text-align:right">Amount</th></tr></thead><tbody>' + topRows + '</tbody></table>' +
           '<h3>Current Account Balances</h3><table><thead><tr><th>Account</th><th style="text-align:right">Balance</th></tr></thead><tbody>' + accRows + '</tbody></table>' +
           '</body></html>';
         var w = window.open('', '_blank');
@@ -2024,16 +2257,17 @@ NOTIFY pgrst, 'reload schema';</pre>
         else toast('Allow popups to open PDF report', 'warning');
       }
 
-      function renderHistory() {
+      function getFilteredStatement() {
         var q = ($('fSearch').value || '').toLowerCase().trim();
-        var per = $('fPeriod').value || 'all';
+        var from = ($('stFrom') && $('stFrom').value) || '';
+        var to = ($('stTo') && $('stTo').value) || '';
         var acc = $('fAccount').value || 'all';
         var cat = $('fCategory').value || 'all';
         var typ = $('fType').value || 'all';
-        var td = todayStr(0), mp = moPrefix();
-        var list = state.transactions.filter(function (t) {
-          if (per === 'today' && t.date !== td) return false;
-          if (per === 'month' && (!t.date || t.date.slice(0, 7) !== mp)) return false;
+
+        return state.transactions.filter(function (t) {
+          if (from && (t.date || '') < from) return false;
+          if (to && (t.date || '') > to) return false;
           if (acc !== 'all' && t.accountId !== acc && t.toAccountId !== acc) return false;
           if (cat !== 'all' && t.categoryId !== cat) return false;
           if (typ !== 'all') {
@@ -2047,8 +2281,60 @@ NOTIFY pgrst, 'reload schema';</pre>
           }
           return true;
         }).sort(function (a, b) { return (b.date || '').localeCompare(a.date || '') || ((b.createdAt || 0) - (a.createdAt || 0)); });
+      }
+
+      function renderHistory() {
+        var list = getFilteredStatement();
+        var cred = 0, deb = 0;
+        list.forEach(function (t) {
+          var a = Number(t.amount) || 0;
+          if (t.type === 'income' || t.type === 'udhaar_borrowed' || (t.type === 'udhaar_settle' && t.direction === 'receive')) cred += a;
+          else if (t.type === 'expense' || t.type === 'udhaar_lent' || (t.type === 'udhaar_settle' && t.direction === 'pay')) deb += a;
+        });
+        setTxt('stCredit', '+' + fmt(cred));
+        setTxt('stDebit', '-' + fmt(deb));
+        var net = cred - deb;
+        var sn = $('stNet');
+        if (sn) { sn.textContent = (net >= 0 ? '+' : '') + fmt(net); sn.className = 'pb-val ' + (net >= 0 ? 't-green' : 't-red'); }
         setTxt('histCnt', String(list.length));
-        setHtml('histList', list.length ? list.map(txRowHTML).join('') : '<div class="empty">No transactions</div>');
+        setHtml('histList', list.length ? list.map(txRowHTML).join('') : '<div class="empty">No transactions in this range</div>');
+      }
+
+      function printBankStatement() {
+        var list = getFilteredStatement();
+        var from = ($('stFrom') && $('stFrom').value) || 'Start';
+        var to = ($('stTo') && $('stTo').value) || 'Today';
+        var accId = $('fAccount').value || 'all';
+        var accName = accId === 'all' ? 'All Accounts' : getAcc(accId).name;
+        var cred = 0, deb = 0;
+        var rows = list.map(function (t) {
+          var a = Number(t.amount) || 0;
+          var isC = (t.type === 'income' || t.type === 'udhaar_borrowed' || (t.type === 'udhaar_settle' && t.direction === 'receive'));
+          var isD = (t.type === 'expense' || t.type === 'udhaar_lent' || (t.type === 'udhaar_settle' && t.direction === 'pay'));
+          if (isC) cred += a;
+          if (isD) deb += a;
+          var part = t.note || (t.categoryId ? getCat(t.categoryId).name : t.type) + (t.personName ? ' (' + t.personName + ')' : '');
+          return '<tr><td>' + esc(t.date) + '</td><td>' + esc(part) + '</td><td>' + esc(t.categoryId ? getCat(t.categoryId).name : t.type) + '</td><td>' + esc(getAcc(t.accountId).name) + '</td>' +
+            '<td style="text-align:right;color:#e11d48;font-weight:700;">' + (isD ? fmtRaw(a) : '-') + '</td>' +
+            '<td style="text-align:right;color:#059669;font-weight:700;">' + (isC ? fmtRaw(a) : '-') + '</td></tr>';
+        }).join('') || '<tr><td colspan="6">No transactions found</td></tr>';
+
+        var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>HisabAI Statement</title>' +
+          '<style>body{font-family:-apple-system,Segoe UI,sans-serif;padding:22px;color:#0f172a;max-width:860px;margin:0 auto}' +
+          '.hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #4f46e5;padding-bottom:12px;margin-bottom:14px}' +
+          '.sum{display:flex;gap:12px;margin-bottom:14px}.sbox{flex:1;padding:10px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc}' +
+          'table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{padding:7px 8px;border-bottom:1px solid #e2e8f0;text-align:left}th{background:#f1f5f9;font-size:11px;text-transform:uppercase}' +
+          '@media print{.noprint{display:none}body{padding:0}}</style></head><body>' +
+          '<div class="hdr"><div><h2 style="margin:0;">₹ HisabAI Account Statement</h2><div style="font-size:12px;color:#64748b;margin-top:3px;">Account: ' + esc(accName) + ' · Period: ' + esc(from) + ' to ' + esc(to) + ' · Entries: ' + list.length + '</div></div>' +
+          '<button class="noprint" onclick="window.print()" style="padding:8px 14px;background:#4f46e5;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;">Print / Save PDF</button></div>' +
+          '<div class="sum"><div class="sbox"><small>Total Credit (+)</small><div style="font-size:16px;font-weight:800;color:#059669;">+' + fmtRaw(cred) + '</div></div>' +
+          '<div class="sbox"><small>Total Debit (-)</small><div style="font-size:16px;font-weight:800;color:#e11d48;">-' + fmtRaw(deb) + '</div></div>' +
+          '<div class="sbox"><small>Net Flow</small><div style="font-size:16px;font-weight:800;">' + fmtRaw(cred - deb) + '</div></div></div>' +
+          '<table><thead><tr><th>Date</th><th>Particulars</th><th>Category</th><th>Account</th><th style="text-align:right">Debit</th><th style="text-align:right">Credit</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+          '</body></html>';
+        var w = window.open('', '_blank');
+        if (w) { w.document.write(html); w.document.close(); }
+        else toast('Allow popups to print statement', 'warning');
       }
 
       function renderSettings() {
@@ -2484,6 +2770,14 @@ NOTIFY pgrst, 'reload schema';</pre>
 
           if (act === 'switch-tab') {
             switchTab(btn.getAttribute('data-tab'));
+          } else if (act === 'ins-sub') {
+            setInsSub(btn.getAttribute('data-sub'));
+          } else if (act === 'open-statement') {
+            switchTab('insights'); setInsSub('statement');
+          } else if (act === 'st-quick') {
+            setStatementQuick(btn.getAttribute('data-range'));
+          } else if (act === 'print-statement') {
+            printBankStatement();
           } else if (act === 'sel-acc-home') {
             selAccId = id; switchTab('accounts'); renderAccounts();
           } else if (act === 'toggle-privacy') {
@@ -2503,7 +2797,7 @@ NOTIFY pgrst, 'reload schema';</pre>
             renderInsights(getStats(insightMo));
           } else if (act === 'trend-days') {
             trendDays = Number(btn.getAttribute('data-days')) || 7;
-            renderDailyBar();
+            renderDailyBar(($('repAccount') && $('repAccount').value) || 'all');
           } else if (act === 'open-report') {
             printMonthlyReport();
           } else if (act === 'open-match-cash') {
@@ -2941,28 +3235,61 @@ NOTIFY pgrst, 'reload schema';</pre>
           e.preventDefault();
           var typ = $('scType').value;
           if (typ === 'udhaar_settle') {
-            var pn = ($('scPerson').value || '').toLowerCase().trim();
-            var u = state.udhaars.find(function (x) { return x.status === 'pending' && x.personName.toLowerCase().indexOf(pn) !== -1; });
-            if (u) settleUdhaar(u.id, $('scAcc').value, $('scDate').value, $('scAmt').value);
-            else addTx({ type: 'income', amount: $('scAmt').value, accountId: $('scAcc').value, categoryId: $('scCat').value, date: $('scDate').value, note: $('scNote').value || ('Received from ' + $('scPerson').value) });
-          } else {
-            addTx({ type: typ, amount: $('scAmt').value, accountId: $('scAcc').value, categoryId: $('scCat').value, personName: $('scPerson').value, date: $('scDate').value, note: $('scNote').value });
+            var pName = ($('scPerson').value || '').trim().toLowerCase();
+            var matchU = state.udhaars.find(function (u) {
+              return u.status === 'pending' && (!pName || u.personName.toLowerCase().indexOf(pName) !== -1);
+            });
+            if (matchU) {
+              settleUdhaar(matchU.id, $('scAcc').value, $('scDate').value || todayStr(0), $('scAmt').value);
+              closeM('scannerModal'); toast('Settled via scan ✅', 'success'); return;
+            }
+            typ = 'income';
           }
-          closeM('scannerModal'); toast('Saved from scanner ✅', 'success');
+          addTx({
+            type: typ,
+            amount: $('scAmt').value,
+            accountId: $('scAcc').value,
+            categoryId: $('scCat').value,
+            personName: $('scPerson').value,
+            date: $('scDate').value || todayStr(0),
+            note: $('scNote').value
+          });
+          closeM('scannerModal'); toast('Scanned entry saved ✅', 'success');
         });
 
-        // Budgets inline edit
+        // Budget inputs
         $('budgetsList').addEventListener('change', function (e) {
-          var id = e.target && e.target.getAttribute('data-budget-id');
+          var id = e.target && e.target.getAttribute && e.target.getAttribute('data-budget-id');
           if (!id) return;
           var c = state.categories.find(function (x) { return x.id === id; });
-          if (c) { c.budget = Math.max(0, Number(e.target.value) || 0); saveState(); renderInsights(getStats(insightMo || moPrefix())); }
+          if (c) {
+            c.budget = Math.max(0, Number(e.target.value) || 0);
+            saveState(); renderInsights(getStats(insightMo || moPrefix()));
+          }
         });
 
-        // History filters
-        ['fSearch', 'fPeriod', 'fAccount', 'fCategory', 'fType'].forEach(function (id) {
+        // History & Statement filters
+        ['fSearch', 'fAccount', 'fCategory', 'fType'].forEach(function (id) {
           var el = $(id);
           if (el) el.addEventListener(id === 'fSearch' ? 'input' : 'change', renderHistory);
+        });
+        ['stFrom', 'stTo'].forEach(function (id) {
+          var el = $(id);
+          if (el) el.addEventListener('change', function () {
+            stQuick = 'custom';
+            ['all', 'today', 'month', 'lastmo', '30d'].forEach(function (r) {
+              var b = $('stQ-' + r); if (b) b.classList.remove('active');
+            });
+            renderHistory();
+          });
+        });
+
+        // Report filters
+        ['repPeriod', 'repAccount', 'repFrom', 'repTo'].forEach(function (id) {
+          var el = $(id);
+          if (el) el.addEventListener('change', function () {
+            renderInsights(getStats(insightMo || moPrefix()));
+          });
         });
 
         // Auto-sync checkbox
@@ -3006,6 +3333,7 @@ NOTIFY pgrst, 'reload schema';</pre>
         applyTheme();
         bindEvents();
         setQuickType('expense');
+        setInsSub('charts');
         renderAll();
         if (state.settings && state.settings.autoSync && state.settings.supaUrl && state.settings.supaKey) {
           pullSupabase(true);
