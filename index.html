@@ -1162,15 +1162,19 @@ create policy "allow_all" on hisab_state for all using (true) with check (true);
   <div id="udhaarModal" class="overlay hidden" data-overlay="udhaarModal">
     <div class="modal">
       <div class="sec-head" style="margin-bottom:0;">
-        <h3 class="card-title">Add Len-Den</h3>
+        <h3 id="umModalTitle" class="card-title">Add Len-Den</h3>
         <button class="ico-btn" data-action="close-modal" data-target="udhaarModal">✕</button>
       </div>
       <form id="udhaarForm" class="stack" style="gap:9px;">
-        <div class="field"><label for="umType">Type</label>
-          <select id="umType" class="select">
-            <option value="udhaar_lent">Lene Hain (Udhaar Diya)</option>
-            <option value="udhaar_borrowed">Dene Hain (Udhaar Liya)</option>
-          </select>
+        <input id="umId" type="hidden" />
+        <div class="g-2">
+          <div class="field"><label for="umType">Type</label>
+            <select id="umType" class="select">
+              <option value="udhaar_lent">Lene Hain (Udhaar Diya)</option>
+              <option value="udhaar_borrowed">Dene Hain (Udhaar Liya)</option>
+            </select>
+          </div>
+          <div class="field"><label for="umDate">Date</label><input id="umDate" class="input" type="date" required /></div>
         </div>
         <div class="field"><label for="umPerson">Person name</label><input id="umPerson" class="input" type="text" required placeholder="Person name" /></div>
         <div class="g-2">
@@ -1732,7 +1736,7 @@ create policy "allow_all" on hisab_state for all using (true) with check (true);
           badge = '<span class="pill pill-green">Settled · ' + esc(tx.personName || '') + '</span>';
         }
 
-        var canEdit = (tx.type === 'expense' || tx.type === 'income' || tx.type === 'transfer');
+        var canEdit = (tx.type === 'expense' || tx.type === 'income' || tx.type === 'transfer' || tx.type === 'udhaar_lent' || tx.type === 'udhaar_borrowed');
         return '<div class="row">' +
           '<div class="row-l">' +
             '<div class="tx-ico" style="color:' + esc(cat ? cat.color : acc.color) + ';">' + icoHTML(ico, 16) + '</div>' +
@@ -1907,6 +1911,7 @@ create policy "allow_all" on hisab_state for all using (true) with check (true);
             '<div class="row-r">' +
               '<span class="tx-amt ' + (isR ? 't-green' : 't-red') + '">' + fmt(u.status === 'pending' ? rem : u.amount) + '</span>' +
               (u.status === 'pending' ? '<button class="btn ' + (isR ? 'btn-soft-green' : 'btn-soft-red') + ' btn-xs" data-action="open-settle" data-id="' + esc(u.id) + '">' + (isR ? 'Receive & Settle' : 'Pay & Settle') + '</button>' : '<span class="pill pill-green">Settled</span>') +
+              '<button class="ico-btn" data-action="edit-udhaar" data-id="' + esc(u.id) + '" title="Edit">✏️</button>' +
               '<button class="ico-btn" data-action="del-udhaar" data-id="' + esc(u.id) + '">🗑️</button>' +
             '</div>' +
           '</div>';
@@ -2522,22 +2527,47 @@ create policy "allow_all" on hisab_state for all using (true) with check (true);
       function reverseTx(id) {
         var tx = state.transactions.find(function (t) { return t.id === id; });
         if (!tx) return;
-        var revType = tx.type === 'expense' ? 'income' : (tx.type === 'income' ? 'expense' : 'transfer');
-        addTx({
-          type: revType,
-          amount: tx.amount,
-          accountId: revType === 'transfer' ? tx.toAccountId : tx.accountId,
-          toAccountId: revType === 'transfer' ? tx.accountId : null,
-          categoryId: revType === 'transfer' ? null : tx.categoryId,
-          date: todayStr(0),
-          note: 'Reversal: ' + (tx.note || tx.type)
-        });
-        toast('Reversing entry created', 'success');
+        var revType = tx.type === 'expense' ? 'income' : (tx.type === 'income' ? 'expense' : tx.type);
+        if (tx.type === 'transfer') {
+          addTx({
+            type: 'transfer', amount: tx.amount,
+            accountId: tx.toAccountId, toAccountId: tx.accountId,
+            date: todayStr(0), note: 'Reversal: ' + (tx.note || 'Transfer')
+          });
+        } else if (tx.type === 'expense' || tx.type === 'income') {
+          addTx({
+            type: revType, amount: tx.amount,
+            accountId: tx.accountId, categoryId: null,
+            date: todayStr(0), note: 'Reversal: ' + (tx.note || tx.type)
+          });
+        } else {
+          deleteTx(id);
+        }
+        toast('Reversed ✅', 'success');
+      }
+
+      function openEditUdhaar(uId) {
+        var u = state.udhaars.find(function (x) { return x.id === uId; });
+        if (!u) return;
+        popAccSel('umAcc', false);
+        setTxt('umModalTitle', 'Edit Len-Den');
+        $('umId').value = u.id;
+        $('umType').value = u.direction === 'receive' ? 'udhaar_lent' : 'udhaar_borrowed';
+        $('umDate').value = u.date || todayStr(0);
+        $('umPerson').value = u.personName || '';
+        $('umAmt').value = u.amount;
+        $('umAcc').value = u.accountId || (state.accounts[0] ? state.accounts[0].id : '');
+        $('umNote').value = u.note || '';
+        openM('udhaarModal');
       }
 
       function openEditTx(id) {
         var tx = state.transactions.find(function (t) { return t.id === id; });
         if (!tx) return;
+        if (tx.type === 'udhaar_lent' || tx.type === 'udhaar_borrowed') {
+          var u = state.udhaars.find(function (x) { return x.id === tx.udhaarId || x.txId === tx.id; });
+          if (u) { openEditUdhaar(u.id); return; }
+        }
         $('etId').value = tx.id;
         $('etType').value = tx.type;
         $('etAmt').value = tx.amount;
@@ -2899,22 +2929,37 @@ create policy "allow_all" on hisab_state for all using (true) with check (true);
             });
           } else if (act === 'open-udhaar-modal') {
             popAccSel('umAcc', false);
+            setTxt('umModalTitle', 'Add Len-Den');
+            $('umId').value = ''; $('umType').value = 'udhaar_lent'; $('umDate').value = todayStr(0);
             $('umPerson').value = ''; $('umAmt').value = ''; $('umNote').value = '';
             openM('udhaarModal');
+          } else if (act === 'edit-udhaar') {
+            openEditUdhaar(id);
           } else if (act === 'open-settle') {
-            var u = state.udhaars.find(function (x) { return x.id === id; }); if (!u) return;
+            var u = state.udhaars.find(function (x) { return x.id === id; });
+            if (!u) return;
+            var rem = getUdhaarRem(u);
             popAccSel('settleAcc', false);
             $('settleId').value = u.id;
-            $('settleAmt').value = getUdhaarRem(u);
+            $('settleAmt').value = rem;
+            $('settleAmt').max = rem;
             $('settleAcc').value = u.accountId || (state.accounts[0] ? state.accounts[0].id : '');
             $('settleDate').value = todayStr(0);
-            setTxt('settleInfo', u.personName + ' · Remaining: ' + fmtRaw(getUdhaarRem(u)));
+            setTxt('settleInfo', u.personName + ' · Pending: ' + fmtRaw(rem) + (u.settledAmount ? ' (Already settled: ' + fmtRaw(u.settledAmount) + ')' : ''));
             closeM('remindersModal');
             openM('settleModal');
           } else if (act === 'del-udhaar') {
-            openConfirm('Delete Len-Den', 'Delete this Len-Den record?', function () {
-              state.udhaars = state.udhaars.filter(function (x) { return x.id !== id; });
-              saveState(); renderAll(); toast('Deleted', 'success');
+            openConfirm('Delete Len-Den', 'Delete this Len-Den record and restore balance?', function () {
+              var u = state.udhaars.find(function (x) { return x.id === id; });
+              if (u) {
+                var linked = state.transactions.find(function (t) { return t.id === u.txId || (t.udhaarId === u.id && (t.type === 'udhaar_lent' || t.type === 'udhaar_borrowed')); });
+                if (linked) deleteTx(linked.id);
+                else {
+                  state.udhaars = state.udhaars.filter(function (x) { return x.id !== id; });
+                  saveState(); renderAll();
+                }
+                toast('Len-Den deleted', 'success');
+              }
             });
           } else if (act === 'open-fixed-modal') {
             popAccSel('fxAcc', false); popCatSel('fxCat', 'expense', false);
@@ -3049,11 +3094,11 @@ create policy "allow_all" on hisab_state for all using (true) with check (true);
             if (res) { $('aiQuickInput').value = ''; toast('Settled ' + fmtRaw(res.settled) + ' for ' + parsed.person, 'success'); }
           } else {
             var tx = addTx(parsed);
-            if (tx) { $('aiQuickInput').value = ''; toast('Added ' + fmtRaw(tx.amount) + ' (' + tx.note + ')', 'success'); }
+            if (tx) { $('aiQuickInput').value = ''; toast('AI added ' + fmtRaw(tx.amount) + ' ✅', 'success'); }
           }
         });
 
-        // Chat Form (for add-entry commands; questions are intercepted by DB-Aware Chatbot Engine below)
+        // AI Chat Form (Entry logging; DB queries handled by database-aware engine)
         $('chatForm').addEventListener('submit', function (e) {
           e.preventDefault();
           var txt = ($('chatInput').value || '').trim();
@@ -3062,17 +3107,17 @@ create policy "allow_all" on hisab_state for all using (true) with check (true);
           addBubble('user', esc(txt));
           var parsed = parseNaturalEntry(txt);
           if (!parsed) {
-            addBubble('ai', 'Please include an amount (e.g. <strong>250 petrol cash</strong>) or ask a question like <strong>Is mahine total kharch kitna hua?</strong>');
+            addBubble('ai', 'Include an amount to log an entry (e.g. <strong>250 petrol cash</strong>), or ask a question about your expenses.');
             return;
           }
-          var snapId = uid('un');
+          var snapId = uid('snap');
           undoSnaps[snapId] = JSON.stringify(state);
           if (parsed.action === 'settle') {
             var res = settleUdhaar(parsed.udhaarId, parsed.accountId, todayStr(0), parsed.amount);
-            if (res) addBubble('ai', 'Settled <strong>' + fmtRaw(res.settled) + '</strong> for <strong>' + esc(parsed.person) + '</strong>. Remaining: ' + fmtRaw(res.remaining), snapId);
+            if (res) addBubble('ai', 'Settled <strong>' + fmtRaw(res.settled) + '</strong> for <strong>' + esc(parsed.person) + '</strong>.', snapId);
           } else {
             var tx = addTx(parsed);
-            if (tx) addBubble('ai', 'Added <strong>' + fmtRaw(tx.amount) + '</strong> (' + esc(tx.note) + ') in <strong>' + esc(getAcc(tx.accountId).name) + '</strong>.', snapId);
+            if (tx) addBubble('ai', 'Added <strong>' + fmtRaw(tx.amount) + '</strong> (' + esc(tx.note || tx.type) + ') in <strong>' + esc(getAcc(tx.accountId).name) + '</strong>.', snapId);
           }
         });
 
@@ -3082,8 +3127,8 @@ create policy "allow_all" on hisab_state for all using (true) with check (true);
           var id = $('accId').value;
           var obj = {
             id: id || uid('a'),
-            name: ($('accName').value || '').trim(),
-            type: $('accType').value,
+            name: ($('accName').value || '').trim() || 'Account',
+            type: $('accType').value || 'Bank',
             balance: Number($('accBal').value) || 0,
             icon: $('accIcon').value || 'svg:bank',
             color: $('accColor').value || '#4f46e5'
@@ -3091,46 +3136,121 @@ create policy "allow_all" on hisab_state for all using (true) with check (true);
           if (id) {
             var idx = state.accounts.findIndex(function (x) { return x.id === id; });
             if (idx !== -1) state.accounts[idx] = obj;
-          } else state.accounts.push(obj);
-          saveState(); renderAll(); closeM('accountModal'); toast('Account saved', 'success');
+          } else {
+            state.accounts.push(obj);
+          }
+          saveState(); renderAll(); closeM('accountModal'); toast('Account saved ✅', 'success');
         });
 
         // Match Pocket Cash Form
         $('matchCashForm').addEventListener('submit', function (e) {
           e.preventDefault();
-          var acc = state.accounts.find(function (a) { return a.id === $('mcAccId').value; });
+          var acc = state.accounts.find(function (x) { return x.id === $('mcAccId').value; });
           if (!acc) return;
           var actual = Number($('mcActual').value);
-          var diff = actual - Number(acc.balance);
-          if (Math.abs(diff) < 0.01) { closeM('matchCashModal'); toast('Already matched!', 'success'); return; }
+          if (isNaN(actual)) return;
+          var diff = actual - Number(acc.balance || 0);
+          if (Math.abs(diff) < 0.01) { closeM('matchCashModal'); toast('Balance already matches ✅', 'success'); return; }
           if ($('mcMode').value === 'direct') {
             acc.balance = actual;
-            saveState(); renderAll();
+            saveState(); renderAll(); closeM('matchCashModal'); toast('Cash balance matched ✅', 'success');
           } else {
+            var misc = state.categories.find(function (c) { return c.id === 'c_misc'; });
             addTx({
               type: diff < 0 ? 'expense' : 'income',
               amount: Math.abs(diff),
               accountId: acc.id,
-              categoryId: diff < 0 ? 'c_misc' : 'c_bonus',
+              categoryId: diff < 0 ? (misc ? misc.id : null) : null,
               date: todayStr(0),
               note: 'Cash Adjustment'
             });
+            closeM('matchCashModal'); toast('Cash adjusted by ' + fmtRaw(Math.abs(diff)) + ' ✅', 'success');
           }
-          closeM('matchCashModal'); toast('Pocket cash matched ✅', 'success');
         });
 
-        // Udhaar Form
+        // Udhaar Form (Add & Edit)
         $('udhaarForm').addEventListener('submit', function (e) {
           e.preventDefault();
-          addTx({
-            type: $('umType').value,
-            personName: $('umPerson').value,
-            amount: $('umAmt').value,
-            accountId: $('umAcc').value,
-            date: todayStr(0),
-            note: $('umNote').value
+          var uId = $('umId').value;
+          var newType = $('umType').value;
+          var newDir = newType === 'udhaar_lent' ? 'receive' : 'pay';
+          var newPerson = ($('umPerson').value || '').trim() || 'Friend';
+          var newAmt = Number($('umAmt').value) || 0;
+          var newAccId = $('umAcc').value;
+          var newDate = $('umDate').value || todayStr(0);
+          var newNote = ($('umNote').value || '').trim();
+          if (newAmt <= 0) return;
+
+          if (!uId) {
+            addTx({
+              type: newType,
+              personName: newPerson,
+              amount: newAmt,
+              accountId: newAccId,
+              date: newDate,
+              note: newNote
+            });
+            closeM('udhaarModal'); toast('Len-Den added', 'success');
+            return;
+          }
+
+          var u = state.udhaars.find(function (x) { return x.id === uId; });
+          if (!u) return;
+          var settled = Number(u.settledAmount) || 0;
+          if (settled > 0 && newDir !== u.direction) {
+            toast('Cannot change type after partial/full settlement', 'warning');
+            return;
+          }
+          if (newAmt < settled) {
+            toast('Amount cannot be less than settled (' + fmtRaw(settled) + ')', 'warning');
+            return;
+          }
+
+          var linkedTx = state.transactions.find(function (t) {
+            return t.id === u.txId || (t.udhaarId === u.id && (t.type === 'udhaar_lent' || t.type === 'udhaar_borrowed'));
           });
-          closeM('udhaarModal'); toast('Len-Den added', 'success');
+          if (linkedTx) {
+            revertTxBalanceOnly(linkedTx);
+          } else {
+            var oldAcc = state.accounts.find(function (a) { return a.id === u.accountId; });
+            if (oldAcc) {
+              oldAcc.balance = u.direction === 'receive'
+                ? Number(oldAcc.balance) + Number(u.amount || 0)
+                : Number(oldAcc.balance) - Number(u.amount || 0);
+            }
+          }
+
+          u.direction = newDir;
+          u.personName = newPerson;
+          u.amount = newAmt;
+          u.accountId = newAccId;
+          u.date = newDate;
+          u.note = newNote;
+          u.status = getUdhaarRem(u) <= 0.009 ? 'settled' : 'pending';
+
+          var newAcc = state.accounts.find(function (a) { return a.id === newAccId; });
+          if (newAcc) {
+            newAcc.balance = newType === 'udhaar_lent'
+              ? Number(newAcc.balance) - newAmt
+              : Number(newAcc.balance) + newAmt;
+          }
+
+          if (linkedTx) {
+            linkedTx.type = newType;
+            linkedTx.amount = newAmt;
+            linkedTx.accountId = newAccId;
+            linkedTx.personName = newPerson;
+            linkedTx.date = newDate;
+            linkedTx.note = newNote;
+            if (linkedTx.categoryId === 'c_ud_out' || linkedTx.categoryId === 'c_ud_in') {
+              linkedTx.categoryId = newType === 'udhaar_lent' ? 'c_ud_out' : 'c_ud_in';
+            }
+          }
+          state.transactions.forEach(function (t) {
+            if (t.type === 'udhaar_settle' && t.udhaarId === u.id) t.personName = newPerson;
+          });
+
+          saveState(); renderAll(); closeM('udhaarModal'); toast('Len-Den updated ✅', 'success');
         });
 
         // Settle Form
