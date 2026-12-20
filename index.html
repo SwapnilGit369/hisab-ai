@@ -1461,21 +1461,40 @@ create policy "allow_all" on hisab_state for all using (true) with check (true);
             { id: 'c_shop', name: 'Shopping', type: 'expense', icon: 'svg:bag', color: '#ec4899', budget: 3000, def: true },
             { id: 'c_bills', name: 'Bills & Recharge', type: 'expense', icon: 'svg:bolt', color: '#eab308', budget: 4000, def: true },
             { id: 'c_health', name: 'Health', type: 'expense', icon: 'svg:heart', color: '#ef4444', budget: 2000, def: true },
-            { id: 'c_home', name: 'Rent & Home', type: 'expense', icon: 'svg:home', color: '#8b5cf6', budget: 8000, def: true },
-            { id: 'c_inv', name: 'SIP & Savings', type: 'expense', icon: 'svg:trend', color: '#10b981', budget: 5000, def: true },
-            { id: 'c_misc', name: 'Other', type: 'expense', icon: 'svg:tag', color: '#64748b', budget: 2000, def: true },
+            { id: 'c_home', name: 'Home & Rent', type: 'expense', icon: 'svg:home', color: '#6366f1', budget: 8000, def: true },
+            { id: 'c_inv', name: 'Investment / SIP', type: 'expense', icon: 'svg:trend', color: '#10b981', budget: 5000, def: true },
+            { id: 'c_misc', name: 'Misc / Other', type: 'expense', icon: 'svg:tag', color: '#64748b', budget: 2000, def: true },
             { id: 'c_ud_out', name: 'Udhaar Diya', type: 'expense', icon: 'svg:users', color: '#d97706', budget: 0, def: true, isUdhaar: 'lent' },
             { id: 'c_sal', name: 'Salary', type: 'income', icon: 'svg:briefcase', color: '#059669', budget: 0, def: true },
-            { id: 'c_bonus', name: 'Bonus / Gift', type: 'income', icon: 'svg:gift', color: '#14b8a6', budget: 0, def: true },
+            { id: 'c_bonus', name: 'Bonus / Other', type: 'income', icon: 'svg:gift', color: '#8b5cf6', budget: 0, def: true },
             { id: 'c_ud_in', name: 'Udhaar Liya', type: 'income', icon: 'svg:users', color: '#d97706', budget: 0, def: true, isUdhaar: 'borrowed' }
           ],
           transactions: [],
           udhaars: [],
           fixed: [
-            { id: 'fx_sip', title: 'Monthly SIP', amount: 3000, dueDay: 5, freq: 'Monthly', icon: 'svg:trend', accountId: 'a_sbi', categoryId: 'c_inv', paidMonths: [] }
+            { id: 'fx_sip', title: 'Monthly SIP', amount: 5000, dueDay: 5, freq: 'Monthly', icon: 'svg:trend', accountId: 'a_sbi', categoryId: 'c_inv', paidMonths: [] }
           ],
-          settings: { gemKey: '', supaUrl: '', supaKey: '', autoSync: false, lastSync: 0 }
+          settings: {
+            gemKey: '',
+            supaUrl: '',
+            supaKey: '',
+            autoSync: false,
+            lastSync: 0
+          }
         };
+      }
+
+      function detectUdhaarKind(cat) {
+        if (!cat) return null;
+        if (cat.isUdhaar === 'lent' || cat.isUdhaar === 'borrowed') return cat.isUdhaar;
+        if (cat.id === 'c_ud_out') return 'lent';
+        if (cat.id === 'c_ud_in') return 'borrowed';
+        var nm = String(cat.name || '').toLowerCase();
+        if (/\b(udhaar|udhar|lenden|len-den)\b/i.test(nm)) {
+          if (cat.type === 'income' || /\b(liya|liye|borrow|borrowed|taken)\b/i.test(nm)) return 'borrowed';
+          return 'lent';
+        }
+        return null;
       }
 
       function normalizeState(st) {
@@ -1483,6 +1502,10 @@ create policy "allow_all" on hisab_state for all using (true) with check (true);
         if (!st || typeof st !== 'object') return def;
         if (!Array.isArray(st.accounts) || !st.accounts.length) st.accounts = def.accounts;
         if (!Array.isArray(st.categories) || !st.categories.length) st.categories = def.categories;
+        st.categories.forEach(function (c) {
+          var uk = detectUdhaarKind(c);
+          if (uk) c.isUdhaar = uk;
+        });
         if (!Array.isArray(st.transactions)) st.transactions = [];
         if (!Array.isArray(st.udhaars)) st.udhaars = [];
         if (!Array.isArray(st.fixed)) st.fixed = [];
@@ -1679,7 +1702,7 @@ create policy "allow_all" on hisab_state for all using (true) with check (true);
 
       function checkQuickPerson() {
         var cat = getCat($('qCat').value);
-        var show = quickType !== 'transfer' && !!cat.isUdhaar;
+        var show = quickType !== 'transfer' && !!detectUdhaarKind(cat);
         $('qPersonWrap').classList.toggle('hidden', !show);
       }
 
@@ -2383,9 +2406,9 @@ create policy "allow_all" on hisab_state for all using (true) with check (true);
 
         var type = data.type || 'expense';
         var cat = data.categoryId ? getCat(data.categoryId) : null;
-        if (cat && cat.isUdhaar === 'lent') type = 'udhaar_lent';
-        else if (cat && cat.isUdhaar === 'borrowed') type = 'udhaar_borrowed';
-
+        var uk = detectUdhaarKind(cat);
+        if (uk === 'lent') type = 'udhaar_lent';
+        else if (uk === 'borrowed') type = 'udhaar_borrowed';
         var txId = uid('tx');
         var udhaarId = null;
 
