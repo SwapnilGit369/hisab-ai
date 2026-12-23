@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#4f46e5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" onerror="this.remove()" />
   <style>
     /* ==================== DESIGN TOKENS ==================== */
     :root {
@@ -1786,12 +1786,12 @@
           mos.push({ lbl: MONTHS[Number(ym.split('-')[1]) - 1], inc: mi, exp: me });
         }
         var maxV = Math.max(1000, mos.reduce(function (m, x) { return Math.max(m, x.inc, x.exp); }, 0));
-        var svg6 = '<svg viewBox="0 0 360 140" style="width:100%;max-width:480px;">';
+        var svg6 = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140" style="width:100%;max-width:480px;">';
         mos.forEach(function (m, idx) {
           var x = 18 + idx * 58, ih = Math.round((m.inc / maxV) * 90), eh = Math.round((m.exp / maxV) * 90);
           svg6 += '<rect x="' + x + '" y="' + (112 - ih) + '" width="15" height="' + Math.max(2, ih) + '" rx="4" fill="#10b981"><title>Income ' + fmt(m.inc) + '</title></rect>';
           svg6 += '<rect x="' + (x + 19) + '" y="' + (112 - eh) + '" width="15" height="' + Math.max(2, eh) + '" rx="4" fill="#f43f5e"><title>Expense ' + fmt(m.exp) + '</title></rect>';
-          svg6 += '<text x="' + (x + 17) + '" y="130" text-anchor="middle" fill="var(--muted)" font-size="10" font-weight="700">' + m.lbl + '</text>';
+          svg6 += '<text x="' + (x + 17) + '" y="130" text-anchor="middle" fill="#64748b" style="fill:var(--muted);font-family:var(--font);" font-size="10" font-weight="700">' + m.lbl + '</text>';
         });
         svg6 += '</svg>';
         setHtml('bar6mWrap', svg6);
@@ -1812,7 +1812,7 @@
             var pct = Math.round((e.val / totC) * 100);
             return '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;"><span><span style="display:inline-block;width:8px;height:8px;border-radius:99px;background:' + e.color + ';margin-right:6px;"></span>' + esc(e.name) + ' (' + pct + '%)</span><span class="tabular">' + fmt(e.val) + '</span></div>';
           }).join('') + '</div>';
-          setHtml('donutWrap', '<svg viewBox="0 0 100 100" width="136" height="136" style="transform:rotate(-90deg);">' + segs + '</svg>' + leg);
+          setHtml('donutWrap', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="136" height="136" style="transform:rotate(-90deg);">' + segs + '</svg>' + leg);
         }
 
         // Daily Spend Trend
@@ -1829,11 +1829,11 @@
         }
         var maxD = Math.max(100, days.reduce(function (m, x) { return Math.max(m, x.val); }, 0));
         var slot = 300 / days.length, bw = Math.max(4, Math.min(22, slot - 4));
-        var svgT = '<svg viewBox="0 0 320 130" style="width:100%;max-width:380px;">';
+        var svgT = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 130" style="width:100%;max-width:380px;">';
         days.forEach(function (x, i) {
           var px = 10 + i * slot + (slot - bw) / 2, h = Math.round((x.val / maxD) * 90);
-          svgT += '<rect x="' + px.toFixed(1) + '" y="' + (104 - h) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(2, h) + '" rx="3" fill="var(--accent)"><title>' + x.lbl + ': ' + fmt(x.val) + '</title></rect>';
-          if (trendDays === 7 || i % 5 === 0) svgT += '<text x="' + (px + bw / 2).toFixed(1) + '" y="122" text-anchor="middle" fill="var(--muted)" font-size="9" font-weight="700">' + x.lbl + '</text>';
+          svgT += '<rect x="' + px.toFixed(1) + '" y="' + (104 - h) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(2, h) + '" rx="3" fill="#6366f1" style="fill:var(--accent);"><title>' + x.lbl + ': ' + fmt(x.val) + '</title></rect>';
+          if (trendDays === 7 || i % 5 === 0) svgT += '<text x="' + (px + bw / 2).toFixed(1) + '" y="122" text-anchor="middle" fill="#64748b" style="fill:var(--muted);font-family:var(--font);" font-size="9" font-weight="700">' + x.lbl + '</text>';
         });
         svgT += '</svg>';
         setHtml('trendWrap', svgT);
@@ -2176,7 +2176,7 @@
         }).join('');
         var w = window.open('', '_blank');
         if (!w) { toast('Allow popups to print', 'warning'); return; }
-        w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>HisabAI Statement</title><style>body{font-family:Inter,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px}th,td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left}th{background:#f8fafc}</style></head><body><h2>HisabAI — Account Statement</h2><table><thead><tr><th>Date</th><th>Description</th><th>Account</th><th style="text-align:right">Amount</th></tr></thead><tbody>' + trs + '</tbody></table><script>window.print();<\/script></body></html>');
+        w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>HisabAI Statement</title><style>body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px}th,td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left}th{background:#f8fafc}</style></head><body><h2>HisabAI — Account Statement</h2><table><thead><tr><th>Date</th><th>Description</th><th>Account</th><th style="text-align:right">Amount</th></tr></thead><tbody>' + trs + '</tbody></table><script>window.print();<\/script></body></html>');
         w.document.close();
       }
 
