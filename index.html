@@ -326,6 +326,19 @@
     .chip-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
     .ai-box { padding: 10px 12px; border-radius: var(--rs); background: var(--surface-2); font-size: 12.5px; line-height: 1.5; }
 
+    /* Pure CSS Charts (Zero SVG) */
+    .css-bar-chart { display: flex; align-items: flex-end; justify-content: space-around; gap: 8px; width: 100%; max-width: 480px; height: 132px; padding-top: 8px; }
+    .css-bar-group { display: flex; flex-direction: column; align-items: center; gap: 5px; flex: 1; min-width: 0; }
+    .css-bar-pair { display: flex; align-items: flex-end; gap: 4px; height: 96px; }
+    .css-bar { width: 14px; border-radius: 4px 4px 2px 2px; transition: height 0.25s ease; }
+    .css-bar-lbl { font-size: 10px; font-weight: 700; color: var(--muted); }
+    .css-donut { width: 134px; height: 134px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .css-donut-hole { width: 84px; height: 84px; border-radius: 50%; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4px; }
+    .css-trend-chart { display: flex; align-items: flex-end; gap: 3px; width: 100%; max-width: 420px; height: 126px; padding-top: 8px; }
+    .css-trend-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .css-trend-bar { width: 100%; max-width: 22px; background: var(--accent); border-radius: 3px 3px 1px 1px; }
+    .css-trend-lbl { font-size: 9px; font-weight: 700; color: var(--muted); height: 13px; line-height: 13px; }
+
     /* ==================== MOBILE NAV, CHAT & MODALS ==================== */
     .mob-nav {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
@@ -944,7 +957,7 @@
     </div>
   </div>
 
-  <!-- Google Sheet / CSV Import Modal -->
+  <!-- Excel / Google Sheet / CSV Import Modal -->
   <div id="ldImportModal" class="overlay hidden" data-overlay="ldImportModal">
     <div class="modal">
       <div class="sec-head" style="margin-bottom:0;">
@@ -1135,6 +1148,25 @@
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
       }
 
+      /* ==================== SAFE EMOJI ICONS (NO ICON-FONT / SVG LEAK) ==================== */
+      var ICON_MAP = {
+        bank: '🏦', hdfc: '🏛️', sbi: '🏦', cash: '💵', upi: '📱', wallet: '👛', card: '💳',
+        food: '🍔', grocery: '🛒', travel: '⛽', petrol: '⛽', fuel: '⛽', bills: '⚡',
+        recharge: '⚡', home: '🏠', rent: '🏠', shop: '🛍️', shopping: '🛍️', health: '💊',
+        med: '💊', misc: '🏷️', other: '🏷️', udhaar: '🤝', lenden: '🤝', salary: '💼',
+        income: '💼', bonus: '🎁', gift: '🎁', transfer: '🔁', edu: '📚', ent: '🎬'
+      };
+      function safeIcon(val, fallback) {
+        var fb = fallback || '🏷️';
+        if (!val) return fb;
+        var s = String(val).trim();
+        if (!s || s.indexOf('<') !== -1 || s.indexOf('>') !== -1) return fb;
+        var low = s.toLowerCase();
+        if (ICON_MAP[low]) return ICON_MAP[low];
+        if (/^[a-z0-9_\-\s.]+$/i.test(s)) return fb;
+        return esc(s);
+      }
+
       /* ==================== STATE & STORAGE ==================== */
       function defaultState() {
         return {
@@ -1196,7 +1228,6 @@
         if (!Array.isArray(st.udhaars)) st.udhaars = [];
         if (!Array.isArray(st.lendenEntries) || (st.lendenEntries.length === 0 && st.udhaars.length > 0)) {
           st.lendenEntries = [];
-          // Seamless one-time migration of legacy udhaars
           st.udhaars.forEach(function (u) {
             var pName = cleanPartyName(u.personName);
             var isRec = u.direction === 'receive';
@@ -1294,24 +1325,6 @@
 
       function getAcc(id) { return state.accounts.find(function (a) { return a.id === id; }) || { id: '', name: 'Account', type: 'Bank', balance: 0, color: '#4f46e5', icon: '🏦' }; }
       function getCat(id) { return state.categories.find(function (c) { return c.id === id; }) || { id: '', name: 'Other', type: 'expense', icon: '🏷️', color: '#64748b', budget: 0 }; }
-
-      var ICON_MAP = {
-        bank: '🏦', hdfc: '🏛️', sbi: '🏦', cash: '💵', upi: '📱', wallet: '👛', card: '💳',
-        food: '🍔', grocery: '🛒', travel: '⛽', petrol: '⛽', fuel: '⛽', bills: '⚡',
-        recharge: '⚡', home: '🏠', rent: '🏠', shop: '🛍️', shopping: '🛍️', health: '💊',
-        med: '💊', misc: '🏷️', other: '🏷️', udhaar: '🤝', lenden: '🤝', salary: '💼',
-        income: '💼', bonus: '🎁', gift: '🎁', transfer: '🔁', edu: '📚', ent: '🎬'
-      };
-      function safeIcon(val, fallback) {
-        var fb = fallback || '🏷️';
-        if (!val) return fb;
-        var s = String(val).trim();
-        if (!s || s.indexOf('<svg') !== -1) return fb;
-        var low = s.toLowerCase();
-        if (ICON_MAP[low]) return ICON_MAP[low];
-        if (/^[a-z0-9_-]+$/i.test(s)) return fb;
-        return esc(s);
-      }
 
       function getLdParties() {
         var map = {};
@@ -1812,11 +1825,11 @@
           '<h2 style="margin:0;">HisabAI — ' + esc(p.name) + ' Khata Statement</h2>' +
           '<p style="font-size:13px;color:#475569;margin-top:4px;">Net Baki: <strong>' + esc(fmtBakiRaw(p.net)) + '</strong> · Kul Diya: ' + fmtRaw(p.diya) + ' · Kul Mila: ' + fmtRaw(p.mila) + '</p>' +
           '<table><thead><tr><th>Date</th><th>Note</th><th>Mode</th><th style="text-align:right">Diya</th><th style="text-align:right">Mila</th><th style="text-align:right">Baki</th></tr></thead><tbody>' + trs + '</tbody></table>' +
-          '<script>window.print();<\/script></body></html>');
+          '<scr' + 'ipt>window.print();</scr' + 'ipt></body></html>');
         w.document.close();
       }
 
-      /* ==================== INSIGHTS, STATEMENT & CFO ==================== */
+      /* ==================== INSIGHTS (PURE CSS CHARTS — ZERO SVG) ==================== */
       function renderInsights() {
         setTxt('insMoLbl', moLbl(insightMo));
         var accF = $('repAccFilter') ? $('repAccFilter').value : 'all';
@@ -1837,7 +1850,7 @@
         setTxt('insSav', fmt(sav));
         setHtml('insRateStrip', '<span>' + moLbl(insightMo) + ' Summary</span><span class="pill ' + (rate >= 20 ? 'pill-green' : 'pill-amber') + '">Savings Rate: ' + rate + '%</span>');
 
-        // 6-Month Bar Chart
+        // 1. 6-Month Bar Chart (Pure CSS)
         var mos = [];
         for (var i = 5; i >= 0; i--) {
           var ym = shiftMo(insightMo, -i), mi = 0, me = 0;
@@ -1850,36 +1863,51 @@
           mos.push({ lbl: MONTHS[Number(ym.split('-')[1]) - 1], inc: mi, exp: me });
         }
         var maxV = Math.max(1000, mos.reduce(function (m, x) { return Math.max(m, x.inc, x.exp); }, 0));
-        var svg6 = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140" style="width:100%;max-width:480px;">';
-        mos.forEach(function (m, idx) {
-          var x = 18 + idx * 58, ih = Math.round((m.inc / maxV) * 90), eh = Math.round((m.exp / maxV) * 90);
-          svg6 += '<rect x="' + x + '" y="' + (112 - ih) + '" width="15" height="' + Math.max(2, ih) + '" rx="4" fill="#10b981"><title>Income ' + fmt(m.inc) + '</title></rect>';
-          svg6 += '<rect x="' + (x + 19) + '" y="' + (112 - eh) + '" width="15" height="' + Math.max(2, eh) + '" rx="4" fill="#f43f5e"><title>Expense ' + fmt(m.exp) + '</title></rect>';
-          svg6 += '<text x="' + (x + 17) + '" y="130" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="10" font-weight="700">' + m.lbl + '</text>';
-        });
-        svg6 += '</svg>';
-        setHtml('bar6mWrap', svg6);
+        var bar6Html = '<div class="css-bar-chart">' + mos.map(function (m) {
+          var ih = Math.max(4, Math.round((m.inc / maxV) * 92));
+          var eh = Math.max(4, Math.round((m.exp / maxV) * 92));
+          return '<div class="css-bar-group">' +
+            '<div class="css-bar-pair">' +
+              '<div class="css-bar" style="height:' + ih + 'px;background:#10b981;" title="Income ' + esc(fmt(m.inc)) + '"></div>' +
+              '<div class="css-bar" style="height:' + eh + 'px;background:#f43f5e;" title="Expense ' + esc(fmt(m.exp)) + '"></div>' +
+            '</div>' +
+            '<div class="css-bar-lbl">' + esc(m.lbl) + '</div>' +
+          '</div>';
+        }).join('') + '</div>';
+        setHtml('bar6mWrap', bar6Html);
 
-        // Donut Chart
-        var ents = Object.keys(catExp).map(function (id) { var c = getCat(id); return { name: c.name, color: c.color || '#6366f1', val: catExp[id] }; }).sort(function (a, b) { return b.val - a.val; });
+        // 2. Category Breakdown Donut (Pure CSS conic-gradient)
+        var ents = Object.keys(catExp).map(function (id) {
+          var c = getCat(id);
+          return { name: c.name, color: c.color || '#6366f1', val: catExp[id] };
+        }).sort(function (a, b) { return b.val - a.val; });
         var totC = ents.reduce(function (s, x) { return s + x.val; }, 0);
         if (!totC) {
-          setHtml('donutWrap', '<div class="empty">No expenses in ' + moLbl(insightMo) + '</div>');
+          setHtml('donutWrap', '<div class="empty">No expenses in ' + esc(moLbl(insightMo)) + '</div>');
         } else {
-          var C = 2 * Math.PI * 38, off = 0;
-          var segs = ents.map(function (e) {
-            var len = (e.val / totC) * C;
-            var s = '<circle cx="50" cy="50" r="38" fill="none" stroke="' + e.color + '" stroke-width="14" stroke-dasharray="' + len.toFixed(1) + ' ' + C.toFixed(1) + '" stroke-dashoffset="' + (-off).toFixed(1) + '"/>';
-            off += len; return s;
-          }).join('');
+          var accPct = 0;
+          var stops = ents.map(function (e) {
+            var start = accPct;
+            accPct += (e.val / totC) * 100;
+            return e.color + ' ' + start.toFixed(1) + '% ' + accPct.toFixed(1) + '%';
+          }).join(', ');
           var leg = '<div style="width:100%;display:flex;flex-direction:column;gap:5px;">' + ents.map(function (e) {
             var pct = Math.round((e.val / totC) * 100);
-            return '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;"><span><span style="display:inline-block;width:8px;height:8px;border-radius:99px;background:' + e.color + ';margin-right:6px;"></span>' + esc(e.name) + ' (' + pct + '%)</span><span class="tabular">' + fmt(e.val) + '</span></div>';
+            return '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">' +
+              '<span><span style="display:inline-block;width:8px;height:8px;border-radius:99px;background:' + e.color + ';margin-right:6px;"></span>' + esc(e.name) + ' (' + pct + '%)</span>' +
+              '<span class="tabular">' + fmt(e.val) + '</span>' +
+            '</div>';
           }).join('') + '</div>';
-          setHtml('donutWrap', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="136" height="136" style="transform:rotate(-90deg);">' + segs + '</svg>' + leg);
+          var donutHtml = '<div class="css-donut" style="background:conic-gradient(' + stops + ');">' +
+            '<div class="css-donut-hole">' +
+              '<span style="font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;">Spent</span>' +
+              '<span class="tabular" style="font-size:12px;font-weight:800;">' + fmt(totC) + '</span>' +
+            '</div>' +
+          '</div>' + leg;
+          setHtml('donutWrap', donutHtml);
         }
 
-        // Daily Spend Trend
+        // 3. Daily Spend Trend (Pure CSS)
         setTxt('trendHdr', 'Daily Spend (' + trendDays + 'D)');
         $('tr7Btn').className = 'btn btn-xs ' + (trendDays === 7 ? 'btn-pri' : 'btn-ghost');
         $('tr30Btn').className = 'btn btn-xs ' + (trendDays === 30 ? 'btn-pri' : 'btn-ghost');
@@ -1892,15 +1920,15 @@
           days.push({ lbl: ds.slice(8), val: s });
         }
         var maxD = Math.max(100, days.reduce(function (m, x) { return Math.max(m, x.val); }, 0));
-        var slot = 300 / days.length, bw = Math.max(4, Math.min(22, slot - 4));
-        var svgT = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 130" style="width:100%;max-width:380px;">';
-        days.forEach(function (x, i) {
-          var px = 10 + i * slot + (slot - bw) / 2, h = Math.round((x.val / maxD) * 90);
-          svgT += '<rect x="' + px.toFixed(1) + '" y="' + (104 - h) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(2, h) + '" rx="3" fill="#6366f1"><title>' + x.lbl + ': ' + fmt(x.val) + '</title></rect>';
-          if (trendDays === 7 || i % 5 === 0) svgT += '<text x="' + (px + bw / 2).toFixed(1) + '" y="122" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="9" font-weight="700">' + x.lbl + '</text>';
-        });
-        svgT += '</svg>';
-        setHtml('trendWrap', svgT);
+        var trendHtml = '<div class="css-trend-chart">' + days.map(function (x, i) {
+          var h = Math.max(3, Math.round((x.val / maxD) * 90));
+          var showLbl = (trendDays === 7 || i % 5 === 0);
+          return '<div class="css-trend-col">' +
+            '<div class="css-trend-bar" style="height:' + h + 'px;" title="' + esc(x.lbl + ': ' + fmt(x.val)) + '"></div>' +
+            '<div class="css-trend-lbl">' + (showLbl ? esc(x.lbl) : '') + '</div>' +
+          '</div>';
+        }).join('') + '</div>';
+        setHtml('trendWrap', trendHtml);
 
         renderStatement();
         renderCFO();
@@ -2294,7 +2322,7 @@
         }).join('');
         var w = window.open('', '_blank');
         if (!w) { toast('Allow popups to print', 'warning'); return; }
-        w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>HisabAI Statement</title><style>body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px}th,td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left}th{background:#f8fafc}</style></head><body><h2>HisabAI — Account Statement</h2><table><thead><tr><th>Date</th><th>Description</th><th>Account</th><th style="text-align:right">Amount</th></tr></thead><tbody>' + trs + '</tbody></table><script>window.print();<\/script></body></html>');
+        w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>HisabAI Statement</title><style>body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px}th,td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left}th{background:#f8fafc}</style></head><body><h2>HisabAI — Account Statement</h2><table><thead><tr><th>Date</th><th>Description</th><th>Account</th><th style="text-align:right">Amount</th></tr></thead><tbody>' + trs + '</tbody></table><scr' + 'ipt>window.print();</scr' + 'ipt></body></html>');
         w.document.close();
       }
 
