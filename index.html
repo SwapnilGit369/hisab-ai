@@ -1194,7 +1194,7 @@
         }
         if (!Array.isArray(st.transactions)) st.transactions = [];
         if (!Array.isArray(st.udhaars)) st.udhaars = [];
-        if (!Array.isArray(st.lendenEntries)) {
+        if (!Array.isArray(st.lendenEntries) || (st.lendenEntries.length === 0 && st.udhaars.length > 0)) {
           st.lendenEntries = [];
           // Seamless one-time migration of legacy udhaars
           st.udhaars.forEach(function (u) {
@@ -1232,12 +1232,55 @@
         }
         if (!Array.isArray(st.fixed)) st.fixed = [];
         if (!st.settings || typeof st.settings !== 'object') st.settings = def.settings;
+        if (!st.settings.supaUrl && (st.settings.supabaseUrl || st.settings.sbUrl || st.supaUrl)) {
+          st.settings.supaUrl = st.settings.supabaseUrl || st.settings.sbUrl || st.supaUrl;
+        }
+        if (!st.settings.supaKey && (st.settings.supabaseKey || st.settings.sbKey || st.supaKey)) {
+          st.settings.supaKey = st.settings.supabaseKey || st.settings.sbKey || st.supaKey;
+        }
+        if (!st.settings.gemKey && (st.settings.geminiKey || st.settings.aiKey || st.gemKey)) {
+          st.settings.gemKey = st.settings.geminiKey || st.settings.aiKey || st.gemKey;
+        }
         if (!st.theme) st.theme = 'dark';
         return st;
       }
 
       function loadState() {
-        try { var r = localStorage.getItem(STORE_KEY); if (r) return normalizeState(JSON.parse(r)); } catch (e) {}
+        try {
+          var r = localStorage.getItem(STORE_KEY);
+          if (r) {
+            var parsed = JSON.parse(r);
+            if ((parsed.transactions && parsed.transactions.length > 0) ||
+                (parsed.lendenEntries && parsed.lendenEntries.length > 0) ||
+                (parsed.settings && parsed.settings.supaUrl)) {
+              return normalizeState(parsed);
+            }
+          }
+          // Auto-recover data & keys from any previous HisabAI localStorage key
+          var best = null, bestScore = -1;
+          for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (!k || k === STORE_KEY || /demo|tally_ledger|pro_lenden/.test(k)) continue;
+            var raw = localStorage.getItem(k);
+            if (!raw || raw.charAt(0) !== '{') continue;
+            try {
+              var obj = JSON.parse(raw);
+              if (obj && Array.isArray(obj.accounts) && (Array.isArray(obj.transactions) || Array.isArray(obj.udhaars) || (obj.settings && (obj.settings.supaUrl || obj.settings.supabaseUrl)))) {
+                var score = (obj.transactions ? obj.transactions.length * 10 : 0) +
+                            (obj.udhaars ? obj.udhaars.length * 10 : 0) +
+                            (obj.lendenEntries ? obj.lendenEntries.length * 10 : 0) +
+                            (obj.settings && (obj.settings.supaUrl || obj.settings.supabaseUrl) ? 500 : 0);
+                if (score > bestScore) { bestScore = score; best = obj; }
+              }
+            } catch (e2) {}
+          }
+          if (best && bestScore > 0) {
+            var recovered = normalizeState(best);
+            try { localStorage.setItem(STORE_KEY, JSON.stringify(recovered)); } catch (e3) {}
+            return recovered;
+          }
+          if (r) return normalizeState(JSON.parse(r));
+        } catch (e) {}
         return normalizeState(defaultState());
       }
 
@@ -1952,6 +1995,9 @@
         var url = (state.settings.supaUrl || '').replace(/\/+$/, '');
         var key = state.settings.supaKey || '';
         if (!url || !key) { if (!silent) toast('Enter Supabase URL & Key first', 'warning'); return; }
+        if (silent && (!state.transactions || state.transactions.length === 0) && (!state.lendenEntries || state.lendenEntries.length === 0)) {
+          return;
+        }
         try {
           if (!silent) $('syncIco').classList.add('spinning');
           var res = await fetch(url + '/rest/v1/hisab_state', {
