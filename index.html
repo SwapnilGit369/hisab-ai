@@ -169,7 +169,7 @@
     .css-bar-lbl { font-size: 10px; font-weight: 700; color: var(--muted); }
     .donut-ring { width: 136px; height: 136px; border-radius: 50%; position: relative; display: flex; align-items: center; justify-content: center; margin: 0 auto; }
     .donut-hole { width: 84px; height: 84px; border-radius: 50%; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-    .diag-box { padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); font-size: 11.5px; color: var(--text-2); word-break: break-word; }
+    .diag-box { padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); font-size: 11.5px; color: var(--text-2); word-break: break-word; white-space: pre-wrap; }
 
     /* Nav, Chat & Modals */
     .mob-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 40; background: var(--surface); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(5, 1fr); padding: 5px 5px calc(5px + env(safe-area-inset-bottom)); gap: 3px; }
@@ -190,7 +190,7 @@
     .chat-chip { padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); white-space: nowrap; flex-shrink: 0; }
     .chat-form { padding: 10px; border-top: 1px solid var(--border); display: flex; gap: 6px; }
     .modal { width: 100%; max-width: 460px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 11px; max-height: 90vh; overflow-y: auto; }
-    .toast-wrap { position: fixed; top: 64px; right: 12px; z-index: 65; display: flex; flex-direction: column; gap: 7px; pointer-events: none; }
+    .toast-wrap { position: fixed; top: 64px; right: 12px; z-index: 65; display: flex; flex-direction: column; gap: 7px; pointer-events: none; max-width: 90vw; }
     .toast { padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #fff; background: #0f172a; box-shadow: var(--shadow-lg); }
     .toast-success { background: #059669; } .toast-error { background: #e11d48; } .toast-amber { background: #d97706; }
     .empty { text-align: center; padding: 20px 10px; font-size: 12.5px; color: var(--muted); }
@@ -719,7 +719,7 @@
       function cleanParty(s) { var t = String(s || '').trim().replace(/\s+/g, ' '); return t ? t.split(' ').map(function (w) { return w[0].toUpperCase() + w.slice(1).toLowerCase(); }).join(' ') : 'Friend'; }
       function initials(n) { var p = String(n || '').trim().split(/\s+/); return ((p[0] ? p[0][0] : '') + (p[1] ? p[1][0] : (p[0] && p[0][1] ? p[0][1] : ''))).toUpperCase() || '?'; }
       function avColor(n) { var s = 0; for (var i = 0; i < n.length; i++) s += n.charCodeAt(i); return AV_COLORS[s % AV_COLORS.length]; }
-      function toast(msg, type) { var el = document.createElement('div'); el.className = 'toast ' + (type ? 'toast-' + type : ''); el.textContent = msg; $('toastWrap').appendChild(el); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3200); }
+      function toast(msg, type) { var el = document.createElement('div'); el.className = 'toast ' + (type ? 'toast-' + type : ''); el.textContent = msg; $('toastWrap').appendChild(el); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3600); }
       function openM(id) { $(id).classList.remove('hidden'); }
       function closeM(id) { $(id).classList.add('hidden'); }
       function askConfirm(msg, fn) { $('confirmMsg').textContent = msg; confirmCb = fn; openM('confirmModal'); }
@@ -800,7 +800,6 @@
         if (!s.categories.some(function (c) { return c.udKind === 'liya'; })) s.categories.push(def.categories[8]);
         s.transactions = Array.isArray(s.transactions) ? s.transactions : [];
         s.lenden = Array.isArray(s.lenden) ? s.lenden : [];
-        // Migrate legacy udhaars array if present
         if (Array.isArray(s.udhaars) && s.udhaars.length && !s.lenden.length) {
           s.udhaars.forEach(function (u) {
             var isD = u.type === 'lent' || u.type === 'diya' || u.direction === 'given';
@@ -903,7 +902,7 @@
         }).join('') : '<div class="empty">No fixed monthly expenses added yet.</div>';
       }
 
-      /* ---------- SUPABASE SYNC (FIXED FOR JWT & SB_PUBLISHABLE + AUTO ROW DETECT) ---------- */
+      /* ---------- SUPABASE SYNC (HTTP 400 BULLETPROOF FIX) ---------- */
       function setSupaDiag(msg, isErr) {
         var box = $('supaDiag'); if (!box) return;
         box.textContent = msg;
@@ -912,19 +911,47 @@
         box.style.borderColor = isErr ? 'var(--red-border)' : 'var(--green-border)';
       }
 
-      function supaHeaders(key, extra) {
-        var h = { 'apikey': key, 'Content-Type': 'application/json' };
-        // Only send Authorization Bearer if it's a standard JWT (eyJ...)
-        // New Supabase sb_publishable_ keys fail if passed as Bearer JWT!
+      function supaBaseUrl() {
+        var u = (state.settings.supaUrl || '').trim();
+        if (!u) return '';
+        if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+        var m = u.match(/^(https?:\/\/[^\/]+)/i);
+        return m ? m[1] : u.replace(/\/+$/, '');
+      }
+
+      function supaHeaders(key, isWrite, extra) {
+        var h = { 'apikey': key, 'Accept': 'application/json' };
+        if (isWrite) h['Content-Type'] = 'application/json';
         if (/^eyJ/.test(key)) h['Authorization'] = 'Bearer ' + key;
         if (extra) Object.keys(extra).forEach(function (k) { h[k] = extra[k]; });
         return h;
       }
 
-      function supaBaseUrl() {
-        var u = (state.settings.supaUrl || '').trim().replace(/\/+$/, '');
-        if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
-        return u;
+      function parseSupaErr(status, rawTxt) {
+        try {
+          var j = JSON.parse(rawTxt);
+          var parts = [];
+          if (j.code) parts.push('[' + j.code + ']');
+          if (j.message) parts.push(j.message);
+          if (j.hint) parts.push('Hint: ' + j.hint);
+          if (parts.length) return 'HTTP ' + status + ' ' + parts.join(' ');
+        } catch (e) {}
+        return 'HTTP ' + status + ': ' + String(rawTxt || '').slice(0, 180);
+      }
+
+      function detectJsonColumn(row) {
+        if (!row || typeof row !== 'object') return null;
+        var pref = ['data', 'state', 'payload', 'content', 'json'];
+        for (var i = 0; i < pref.length; i++) {
+          if (row[pref[i]] !== undefined && row[pref[i]] !== null) return pref[i];
+        }
+        var keys = Object.keys(row);
+        for (var k = 0; k < keys.length; k++) {
+          var key = keys[k];
+          if (/^(id|created_at|updated_at|user_id)$/i.test(key)) continue;
+          if (row[key] && typeof row[key] === 'object') return key;
+        }
+        return null;
       }
 
       async function pullSupabase(silent) {
@@ -932,74 +959,84 @@
         if (!url || !key) { if (!silent) toast('Enter Supabase URL & Key in Settings', 'amber'); return; }
         $('syncIco').classList.add('spinning');
         try {
-          var res = await fetch(url + '/rest/v1/hisab_state?select=*&limit=5', { method: 'GET', headers: supaHeaders(key) });
+          // Clean GET without Content-Type header and without query filters that could cause 400
+          var endpoint = url + '/rest/v1/hisab_state?select=*';
+          var res = await fetch(endpoint, { method: 'GET', headers: supaHeaders(key, false) });
           var txt = await res.text();
-          if (!res.ok) throw new Error('HTTP ' + res.status + ': ' + txt.slice(0, 180));
+          if (!res.ok) throw new Error(parseSupaErr(res.status, txt));
           var rows = JSON.parse(txt);
           if (!Array.isArray(rows) || !rows.length) {
             setSupaDiag('Connected ✓ — Cloud table hisab_state is empty. Click "Push to Cloud" to upload.', false);
             if (!silent) toast('Cloud table is empty — Push to upload', 'amber');
             return;
           }
-          // Pick the most recent / default row
-          var row = rows.find(function (r) { return r.id === state.settings.supaRowId; }) || rows[0];
-          var col = row.data !== undefined ? 'data' : (row.state !== undefined ? 'state' : (row.payload !== undefined ? 'payload' : null));
-          if (!col || !row[col]) throw new Error('Cloud row found (id=' + row.id + ') but missing JSON column (data/state).');
+          var row = rows.find(function (r) { return String(r.id) === String(state.settings.supaRowId); }) || rows[0];
+          var col = detectJsonColumn(row);
+          if (!col) throw new Error('Row found (id=' + row.id + ') but no JSON column found. Columns: ' + Object.keys(row).join(', '));
           var remote = typeof row[col] === 'string' ? JSON.parse(row[col]) : row[col];
-          var keepSettings = Object.assign({}, state.settings, { supaRowId: row.id, supaCol: col });
+          var keepSettings = Object.assign({}, state.settings, { supaUrl: url, supaRowId: row.id, supaCol: col });
           state = normalizeState(remote);
           state.settings = Object.assign({}, state.settings, keepSettings);
           saveState(true); applyTheme(); renderAll();
-          setSupaDiag('Pull Success ✓ (Row: ' + row.id + ' · ' + state.transactions.length + ' txs, ' + state.lenden.length + ' len-den)', false);
+          setSupaDiag('Pull Success ✓ (Row: ' + row.id + ', Col: ' + col + ' · ' + state.transactions.length + ' txs, ' + state.lenden.length + ' len-den)', false);
           if (!silent) toast('Pulled from Supabase ✅', 'success');
         } catch (err) {
           var m = 'Pull Failed: ' + (err.message || err);
-          setSupaDiag(m + ' — Tip: Check RLS policy or click "Copy Fix SQL" & run in Supabase SQL Editor.', true);
-          if (!silent) toast('Pull Failed — check Settings diag', 'error');
+          setSupaDiag(m + '\n\nFix: Check Project URL (https://xxxx.supabase.co) & click "Copy Fix SQL" to run in Supabase SQL Editor.', true);
+          if (!silent) toast(m.slice(0, 90), 'error');
         } finally {
           $('syncIco').classList.remove('spinning');
         }
       }
 
+      async function tryPushRow(url, key, rowId, col, payload) {
+        var bodyObj = { id: rowId };
+        bodyObj[col] = payload;
+        var res = await fetch(url + '/rest/v1/hisab_state?on_conflict=id', {
+          method: 'POST',
+          headers: supaHeaders(key, true, { 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+          body: JSON.stringify(bodyObj)
+        });
+        if (res.ok) return { ok: true };
+        var txt = await res.text();
+        return { ok: false, status: res.status, text: txt };
+      }
+
       async function pushSupabase(silent) {
         var url = supaBaseUrl(), key = (state.settings.supaKey || '').trim();
         if (!url || !key) { if (!silent) toast('Enter Supabase URL & Key in Settings', 'amber'); return; }
-        // Protect cloud from accidental empty overwrite during auto-sync
         if (silent && !state.transactions.length && !state.lenden.length) return;
         $('syncIco').classList.add('spinning');
         try {
-          var rowId = state.settings.supaRowId || 'default';
+          var rowId = (state.settings.supaRowId !== undefined && state.settings.supaRowId !== '') ? state.settings.supaRowId : 'default';
           var col = state.settings.supaCol || 'data';
           var payload = Object.assign({}, state);
-          payload.settings = Object.assign({}, state.settings, { supaKey: '', gemKey: '' }); // keep secrets local
-          var bodyObj = { id: rowId };
-          bodyObj[col] = payload;
+          payload.settings = Object.assign({}, state.settings, { supaKey: '', gemKey: '' });
 
-          // Try UPSERT first
-          var res = await fetch(url + '/rest/v1/hisab_state?on_conflict=id', {
-            method: 'POST',
-            headers: supaHeaders(key, { 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
-            body: JSON.stringify(bodyObj)
-          });
-          if (!res.ok) {
-            // Fallback: try PATCH on existing rowId
-            var patchObj = {}; patchObj[col] = payload;
-            var res2 = await fetch(url + '/rest/v1/hisab_state?id=eq.' + encodeURIComponent(rowId), {
-              method: 'PATCH',
-              headers: supaHeaders(key, { 'Prefer': 'return=minimal' }),
-              body: JSON.stringify(patchObj)
-            });
-            if (!res2.ok) {
-              var errTxt = await res.text();
-              throw new Error('HTTP ' + res.status + ': ' + errTxt.slice(0, 180));
+          var r = await tryPushRow(url, key, rowId, col, payload);
+
+          // Auto-retry if DB id column is integer/bigint instead of text
+          if (!r.ok && /integer|bigint|invalid input syntax/i.test(r.text || '')) {
+            rowId = 1;
+            r = await tryPushRow(url, key, rowId, col, payload);
+            if (r.ok) { state.settings.supaRowId = 1; saveState(true); }
+          }
+          // Auto-retry if DB JSON column is named 'state' or 'payload' instead of 'data'
+          if (!r.ok && /PGRST204|column|Could not find/i.test(r.text || '')) {
+            var altCols = ['state', 'payload', 'data'].filter(function (c) { return c !== col; });
+            for (var i = 0; i < altCols.length; i++) {
+              var rAlt = await tryPushRow(url, key, rowId, altCols[i], payload);
+              if (rAlt.ok) { col = altCols[i]; state.settings.supaCol = col; saveState(true); r = rAlt; break; }
             }
           }
-          setSupaDiag('Push Success ✓ (' + new Date().toLocaleTimeString() + ' · Row: ' + rowId + ')', false);
+          if (!r.ok) throw new Error(parseSupaErr(r.status, r.text));
+
+          setSupaDiag('Push Success ✓ (' + new Date().toLocaleTimeString() + ' · Row: ' + rowId + ', Col: ' + col + ')', false);
           if (!silent) toast('Pushed to Supabase ✅', 'success');
         } catch (err) {
           var m = 'Push Failed: ' + (err.message || err);
-          setSupaDiag(m + ' — Tip: Click "Copy Fix SQL" & run in Supabase SQL Editor.', true);
-          if (!silent) toast('Sync Push Failed — check Settings', 'error');
+          setSupaDiag(m + '\n\nFix: Click "Copy Fix SQL" & run in Supabase SQL Editor.', true);
+          if (!silent) toast(m.slice(0, 90), 'error');
         } finally {
           $('syncIco').classList.remove('spinning');
         }
@@ -1247,7 +1284,6 @@
         $('insInc').textContent = fmt(inc); $('insExp').textContent = fmt(exp); $('insSav').textContent = fmt(sav);
         $('insRateStrip').innerHTML = '<span>' + moLbl(insMo) + '</span><span class="pill ' + (rate >= 20 ? 'pill-green' : 'pill-amber') + '">Savings: ' + rate + '%</span>';
 
-        // 6-Month Pure CSS Bar Chart
         var mos = [];
         for (var i = 5; i >= 0; i--) {
           var ym = shiftMo(insMo, -i), mi = 0, me = 0;
@@ -1260,7 +1296,6 @@
           return '<div class="css-bar-col"><div class="css-bar-pair"><div class="css-bar" style="height:' + ih + 'px;background:#10b981;"></div><div class="css-bar" style="height:' + eh + 'px;background:#f43f5e;"></div></div><div class="css-bar-lbl">' + esc(m.lbl) + '</div></div>';
         }).join('') + '</div>';
 
-        // Category Pure CSS Donut
         var ents = Object.keys(catExp).map(function (id) { var c = getCat(id); return { name: c.name, color: c.color || '#6366f1', val: catExp[id] }; }).sort(function (a, b) { return b.val - a.val; });
         var totC = ents.reduce(function (s, x) { return s + x.val; }, 0);
         if (!totC) $('donutWrap').innerHTML = '<div class="empty">No expenses in ' + moLbl(insMo) + '</div>';
@@ -1270,7 +1305,6 @@
             '<div class="stack" style="gap:5px;">' + ents.map(function (e) { return '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;"><span><span style="display:inline-block;width:8px;height:8px;border-radius:99px;background:' + e.color + ';margin-right:6px;"></span>' + esc(e.name) + ' (' + Math.round((e.val / totC) * 100) + '%)</span><span class="tabular">' + fmt(e.val) + '</span></div>'; }).join('') + '</div>';
         }
 
-        // Daily Trend Pure CSS Bars
         $('trendHdr').textContent = 'Daily Spend (' + trendDays + 'D)';
         $('tr7Btn').className = 'btn btn-xs ' + (trendDays === 7 ? 'btn-pri' : 'btn-ghost');
         $('tr30Btn').className = 'btn btn-xs ' + (trendDays === 30 ? 'btn-pri' : 'btn-ghost');
@@ -1390,20 +1424,17 @@
         var low = q.toLowerCase(), snap = buildDbSnapshot();
         var parties = getParties();
 
-        // 1. Specific Party match
         var mp = parties.find(function (p) { return low.indexOf(p.name.toLowerCase()) !== -1; });
         if (mp) {
           return '<strong>' + esc(mp.name) + ' ka Hisaab:</strong> ' + esc(fmtBaki(mp.net)) +
             '<br>Kul Diya: ' + fmtRaw(mp.diya) + ' · Kul Mila: ' + fmtRaw(mp.mila) + ' (' + mp.count + ' entries)';
         }
-        // 2. All Len-Den / Udhaar summary
         if (/\b(len[\s\-]?den|udhaar|udhar|lene|dene|khata)\b/i.test(low)) {
           var lene = parties.filter(function (p) { return p.net > 0.01; }), dene = parties.filter(function (p) { return p.net < -0.01; });
           var totL = lene.reduce(function (s, p) { return s + p.net; }, 0), totD = dene.reduce(function (s, p) { return s + Math.abs(p.net); }, 0);
           var top = lene.slice(0, 5).map(function (p) { return '• ' + esc(p.name) + ': ' + fmtRaw(p.net) + ' Lene'; }).join('<br>');
           return '<strong>Len-Den Summary:</strong><br>Kul Lene Hain: <strong class="t-green">' + fmtRaw(totL) + '</strong> (' + lene.length + ' parties)<br>Kul Dene Hain: <strong class="t-red">' + fmtRaw(totD) + '</strong> (' + dene.length + ' parties)' + (top ? '<br><br>' + top : '');
         }
-        // 3. Fixed / Due bills
         if (/\b(fixed|bill|due|emi|sip|reminder)\b/i.test(low)) {
           var list = getDueFixedList();
           if (!list.length) return 'Koi fixed monthly expense set nahi hai.';
@@ -1411,24 +1442,20 @@
             return '• ' + esc(x.f.title) + ' — ' + fmtRaw(x.f.amount) + ' (Day ' + x.f.dueDay + ' · <strong>' + x.status.toUpperCase() + '</strong>)';
           }).join('<br>');
         }
-        // 4. Balance / Accounts
         if (/\b(balance|kitna paisa|account|sbi|hdfc|cash|upi)\b/i.test(low) && !/\b(kharch|spent|expense)\b/i.test(low)) {
           return '<strong>Total Balance: ' + fmtRaw(snap.totalBalance) + '</strong><br>' +
             state.accounts.map(function (a) { return '• ' + esc(a.name) + ': <strong>' + fmtRaw(a.balance) + '</strong>'; }).join('<br>');
         }
-        // 5. Today's spend
         if (/\b(aaj|today)\b/i.test(low)) {
           var tdList = state.transactions.filter(function (t) { return t.type === 'expense' && t.date === snap.today; });
           return 'Aaj (' + fmtDateShort(snap.today) + ') ka kul kharch: <strong>' + fmtRaw(snap.todayExpense) + '</strong> (' + tdList.length + ' entries)' +
             (tdList.length ? '<br>' + tdList.slice(0, 6).map(function (t) { return '• ' + esc(t.note || getCat(t.categoryId).name) + ': ' + fmtRaw(t.amount); }).join('<br>') : '');
         }
-        // 6. Monthly summary
         if (/\b(mahin|month|hisaab|summary|report)\b/i.test(low)) {
           var topCats = Object.keys(snap.monthCategories).map(function (k) { return [k, snap.monthCategories[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 4);
           return '<strong>' + moLbl(snap.month) + ' Hisaab:</strong><br>Income: <strong class="t-green">' + fmtRaw(snap.monthIncome) + '</strong><br>Expense: <strong class="t-red">' + fmtRaw(snap.monthExpense) + '</strong><br>Net Savings: <strong>' + fmtRaw(snap.monthIncome - snap.monthExpense) + '</strong>' +
             (topCats.length ? '<br><br>Top Spend:<br>' + topCats.map(function (x) { return '• ' + esc(x[0]) + ': ' + fmtRaw(x[1]); }).join('<br>') : '');
         }
-        // 7. Keyword search across transactions
         var kw = low.replace(/\b(par|pe|mein|me|kitna|kharch|kharcha|hua|hai|hain|total|batao|ka|ki|ke|mera|meri|\?)\b/g, ' ').replace(/\s+/g, ' ').trim();
         var matched = state.transactions.filter(function (t) {
           var hay = ((t.note || '') + ' ' + getCat(t.categoryId).name + ' ' + getAcc(t.accountId).name + ' ' + (t.person || '')).toLowerCase();
@@ -1465,7 +1492,6 @@
         var a = document.createElement('div'); a.className = 'bubble b-ai'; a.textContent = 'Reading database...'; $('chatMsgs').appendChild(a);
         $('chatMsgs').scrollTop = $('chatMsgs').scrollHeight;
 
-        // Direct add command if user typed an amount without asking a question
         if (/\d/.test(q) && !/\?|kitna|hisaab|balance|batao|due|konse|total/i.test(q)) {
           var p = parseQuickEntry(q);
           if (p) {
@@ -1487,7 +1513,6 @@
         lines.forEach(function (l) {
           var c = l.split(l.indexOf('\t') !== -1 ? '\t' : ',').map(function (x) { return x.replace(/^"|"$/g, '').trim(); });
           if (c.length < 4 || /date|party|name/i.test(c[0])) return;
-          // Support both [Name, Date, Lena, Jama, Bal, Note] and [Date, Party, Type, Amt, Note]
           if (/^\d{4}-\d{2}-\d{2}$/.test(c[0])) {
             var amt = parseFloat(c[3]); if (isNaN(amt) || amt <= 0) return;
             var isM = /mila|liya|jama/i.test(c[2] || '');
@@ -1626,7 +1651,6 @@
           closeM('matchCashModal'); toast('Cash matched ✓', 'success');
         });
 
-        // Len-Den
         $('ldTabKhata').addEventListener('click', function () { ldView = 'khata'; $('ldTabKhata').classList.add('active'); $('ldTabAll').classList.remove('active'); $('ldSecKhata').classList.remove('hidden'); $('ldSecAll').classList.add('hidden'); });
         $('ldTabAll').addEventListener('click', function () { ldView = 'all'; $('ldTabAll').classList.add('active'); $('ldTabKhata').classList.remove('active'); $('ldSecAll').classList.remove('hidden'); $('ldSecKhata').classList.add('hidden'); });
         $('ldBackBtn').addEventListener('click', function () { ldDetailParty = null; $('ldDetailView').classList.add('hidden'); $('ldMainView').classList.remove('hidden'); renderLenDen(getParties()); });
@@ -1673,7 +1697,6 @@
           var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'hisabai_lenden.csv'; a.click();
         });
 
-        // Insights & Fixed
         $('moPrevBtn').addEventListener('click', function () { insMo = shiftMo(insMo, -1); renderInsights(); });
         $('moNextBtn').addEventListener('click', function () { insMo = shiftMo(insMo, 1); renderInsights(); });
         ['stFrom', 'stTo', 'stAcc', 'stCat', 'stType'].forEach(function (id) { $(id).addEventListener('change', renderStatement); });
@@ -1694,7 +1717,6 @@
           saveState(); renderAll(); closeM('editTxModal'); toast('Updated ✓', 'success');
         });
 
-        // Notifications
         function reqNotif() {
           if (!('Notification' in window)) { toast('Browser notifications not supported here', 'amber'); return; }
           Notification.requestPermission().then(function (p) { updateBellAndNotify(p === 'granted'); toast(p === 'granted' ? 'Device alerts enabled ✓' : 'Permission denied', p === 'granted' ? 'success' : 'amber'); });
@@ -1705,7 +1727,6 @@
           else toast('Bell alerts ready — click Enable Device Alerts', 'amber');
         });
 
-        // Settings & Sync
         $('saveSupaBtn').addEventListener('click', function () { state.settings.supaUrl = $('setSupaUrl').value.trim(); state.settings.supaKey = $('setSupaKey').value.trim(); saveState(true); renderSettings(); toast('Supabase config saved ✓', 'success'); });
         $('pushSupaBtn').addEventListener('click', function () { state.settings.supaUrl = $('setSupaUrl').value.trim(); state.settings.supaKey = $('setSupaKey').value.trim(); saveState(true); pushSupabase(false); });
         $('pullSupaBtn').addEventListener('click', function () { state.settings.supaUrl = $('setSupaUrl').value.trim(); state.settings.supaKey = $('setSupaKey').value.trim(); saveState(true); pullSupabase(false); });
@@ -1728,7 +1749,6 @@
         $('impJsonInp').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { try { state = normalizeState(JSON.parse(r.result)); saveState(true); applyTheme(); renderAll(); toast('Backup restored ✓', 'success'); } catch (err) { toast('Invalid JSON', 'error'); } }; r.readAsText(f); });
         $('resetDemoBtn').addEventListener('click', function () { askConfirm('Reset local app data?', function () { state = defaultState(); saveState(true); applyTheme(); renderAll(); toast('Reset complete', 'success'); }); });
 
-        // Chatbot
         $('openChatBtn').addEventListener('click', function () {
           if (!$('chatMsgs').children.length) {
             var d = document.createElement('div'); d.className = 'bubble b-ai';
