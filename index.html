@@ -125,11 +125,16 @@
 
     .h-acts { display: flex; align-items: center; gap: 7px; }
     .h-ico {
-      width: 34px; height: 34px; border-radius: 10px;
+      position: relative; width: 34px; height: 34px; border-radius: 10px;
       background: var(--surface-2); border: 1px solid var(--border);
       display: inline-flex; align-items: center; justify-content: center; font-size: 15px;
     }
     .h-ico.active-ico { background: var(--accent-soft); border-color: var(--accent); }
+    .bell-badge {
+      position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px;
+      border-radius: 999px; background: var(--red); color: #fff; font-size: 10px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; border: 2px solid var(--surface);
+    }
     @keyframes spin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .spinning { display: inline-block; animation: spin360 0.75s linear infinite; }
 
@@ -156,7 +161,17 @@
     @media (min-width: 520px) { .g-3-resp { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     .acc-mini, .exp-mini, .pb-box, .ld-sum-cell, .field { min-width: 0; }
 
-    /* ==================== HOME WIDGETS ==================== */
+    /* ==================== HOME WIDGETS & DUE ALERT ==================== */
+    .due-banner {
+      background: var(--red-soft); border: 1px solid var(--red-border);
+      border-radius: var(--r); padding: 11px 13px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .due-banner-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding-top: 7px; border-top: 1px solid var(--red-border);
+    }
+    .due-banner-row:first-of-type { padding-top: 0; border-top: none; }
+
     .tot-bal-card {
       background: linear-gradient(135deg, #4f46e5, #6d28d9);
       color: #fff; border-radius: var(--r); padding: 15px 16px;
@@ -416,7 +431,8 @@
       <div class="h-acts">
         <button id="privBtn" class="h-ico" title="Privacy Mode">👁️</button>
         <button id="syncBtn" class="h-ico" title="Cloud Sync"><span id="syncIco">🔄</span></button>
-        <button id="themeBtn" class="h-ico" title="Toggle Theme">🌙</button>
+        <button id="notifBtn" class="h-ico" title="Fixed Expense Reminders">🔔<span id="bellBadge" class="bell-badge hidden">0</span></button>
+        <button id="themeBtn" class="h-ico" title="Theme: Auto / Light / Dark">🌓</button>
       </div>
     </div>
   </header>
@@ -534,7 +550,6 @@
 
     <!-- ==================== TAB 3: PRO LEN-DEN KHATA ==================== -->
     <section id="tab-lenden" class="tab-sec home-wrap hidden">
-      <!-- Main List & Daybook -->
       <div id="ldMainView" class="stack">
         <div class="sec-head" style="margin-bottom:0;">
           <h2 class="page-title">Len-Den Khata</h2>
@@ -731,13 +746,18 @@
           <div id="cfoSafeMeta" class="lbl-xs" style="text-transform:none;margin-top:2px;">Budget ₹0 · Spent ₹0</div>
           <div class="p-track"><div id="cfoSafeBar" class="p-fill" style="width:0%;background:#10b981;"></div></div>
         </div>
+
+        <div class="card">
+          <div class="sec-head">
+            <h3 class="card-title">Fixed Monthly Commitments</h3>
+            <button id="openAddFxBtn" class="btn btn-pri btn-xs">+ Add Fixed</button>
+          </div>
+          <div id="cfoFixed" class="list"></div>
+        </div>
+
         <div class="card">
           <div class="sec-head"><h3 class="card-title">Monthly Category Budgets</h3></div>
           <div id="cfoBudgets" class="list"></div>
-        </div>
-        <div class="card">
-          <div class="sec-head"><h3 class="card-title">Fixed Monthly Commitments</h3></div>
-          <div id="cfoFixed" class="list"></div>
         </div>
       </div>
     </section>
@@ -745,6 +765,33 @@
     <!-- ==================== TAB 5: SETTINGS ==================== -->
     <section id="tab-settings" class="tab-sec home-wrap hidden">
       <h2 class="page-title">Settings</h2>
+
+      <!-- Appearance: Auto Day/Night Mode -->
+      <div class="card stack" style="gap:9px;">
+        <div class="sec-head" style="margin-bottom:0;">
+          <h3 class="card-title">Theme (Auto Day / Night)</h3>
+          <span id="themeStatusPill" class="pill pill-acc">Auto (Day/Night)</span>
+        </div>
+        <div class="seg">
+          <button type="button" id="tmBtn-auto" class="seg-btn" data-tmode="auto">🌓 Auto</button>
+          <button type="button" id="tmBtn-light" class="seg-btn" data-tmode="light">☀️ Light</button>
+          <button type="button" id="tmBtn-dark" class="seg-btn" data-tmode="dark">🌙 Dark</button>
+        </div>
+        <div style="font-size:11.5px;color:var(--muted);">Auto mode din mein (6:00 AM – 6:30 PM) <strong>Light</strong> aur raat mein (6:30 PM – 6:00 AM) apne aap <strong>Dark</strong> ho jata hai.</div>
+      </div>
+
+      <!-- Fixed Expense Device Notifications -->
+      <div class="card stack" style="gap:9px;">
+        <div class="sec-head" style="margin-bottom:0;">
+          <h3 class="card-title">Fixed Expense Date Notifications</h3>
+          <span id="notifPermPill" class="pill">Checking...</span>
+        </div>
+        <div style="font-size:11.5px;color:var(--muted);">Har mahine fixed expense ki particular date aane par notification aur Home alert dikhega.</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <button id="enNotifBtn" class="btn btn-pri btn-sm">🔔 Enable Device Alerts</button>
+          <button id="testNotifBtn" class="btn btn-ghost btn-sm">Test Alert</button>
+        </div>
+      </div>
 
       <div class="card stack" style="gap:9px;">
         <div class="sec-head" style="margin-bottom:0;">
@@ -821,6 +868,44 @@
   <datalist id="partyDatalist"></datalist>
 
   <!-- ==================== MODALS ==================== -->
+  <!-- Notifications / Fixed Expense Reminders Modal -->
+  <div id="notifModal" class="overlay hidden" data-close="notifModal">
+    <div class="modal">
+      <div class="sec-head" style="margin-bottom:0;">
+        <h3 class="card-title">🔔 Monthly Fixed Expense Alerts</h3>
+        <button class="ico-btn" data-close-btn="notifModal">✕</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button id="notifEnBtn" class="btn btn-soft-acc btn-xs">🔔 Enable Browser Alerts</button>
+        <button id="notifAddFxBtn" class="btn btn-pri btn-xs">+ Add Fixed Expense</button>
+      </div>
+      <div id="notifList" class="list"></div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Fixed Expense Modal -->
+  <div id="fixedModal" class="overlay hidden" data-close="fixedModal">
+    <div class="modal">
+      <div class="sec-head" style="margin-bottom:0;">
+        <h3 id="fxModTitle" class="card-title">Add Fixed Monthly Expense</h3>
+        <button class="ico-btn" data-close-btn="fixedModal">✕</button>
+      </div>
+      <form id="fxForm" class="stack" style="gap:9px;">
+        <input id="fxEditId" type="hidden" />
+        <div class="field"><label for="fxTitle">Title (e.g. Home Rent, SIP, EMI, WiFi) *</label><input id="fxTitle" class="input" type="text" required placeholder="e.g. Bike EMI" /></div>
+        <div class="g-2-always">
+          <div class="field"><label for="fxAmt">Amount (₹) *</label><input id="fxAmt" class="input tabular" type="number" step="0.01" min="1" required placeholder="0" /></div>
+          <div class="field"><label for="fxDay">Due Day of Month (1–31) *</label><input id="fxDay" class="input tabular" type="number" min="1" max="31" required placeholder="5" /></div>
+        </div>
+        <div class="g-2-always">
+          <div class="field"><label for="fxAcc">Account</label><select id="fxAcc" class="select"></select></div>
+          <div class="field"><label for="fxCat">Category</label><select id="fxCat" class="select"></select></div>
+        </div>
+        <button type="submit" class="btn btn-pri btn-full">Save Fixed Expense</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Add/Edit Account Modal -->
   <div id="accModal" class="overlay hidden" data-close="accModal">
     <div class="modal">
@@ -974,6 +1059,7 @@
 
       var STORE_KEY = 'hisab_ai_v3';
       var LEGACY_KEYS = ['hisab_ai_v2', 'hisab_ai_v1', 'hisabai_state', 'hisab_state', 'hisab_ai_data'];
+      var NOTIF_LOG_KEY = 'hisab_ai_notif_sent';
       var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       var AV_COLORS = ['#4f46e5', '#059669', '#0284c7', '#d97706', '#e11d48', '#7c3aed'];
 
@@ -1045,7 +1131,7 @@
       function closeM(id) { $(id).classList.add('hidden'); }
       function askConfirm(msg, fn) { $('confirmMsg').textContent = msg; confirmCb = fn; openM('confirmModal'); }
 
-      /* ---------- SAFE EMOJI SANITIZER (FIXES svg:send, svg:food, svg:bolt, svg:trend) ---------- */
+      /* ---------- SAFE EMOJI SANITIZER ---------- */
       var ICON_MAP = {
         send: '🤝', receive: '🤝', recv: '🤝', udhaar: '🤝', udhar: '🤝', lenden: '🤝',
         food: '🍔', utensils: '🍔', grocery: '🛒', cart: '🛒', sabzi: '🛒', chai: '☕', milk: '🥛',
@@ -1079,10 +1165,150 @@
         return esc(s);
       }
 
+      /* ---------- AUTO DAY / NIGHT THEME ---------- */
+      function isNightTimeNow() {
+        var now = new Date();
+        var mins = now.getHours() * 60 + now.getMinutes();
+        // Day: 6:00 AM (360) to 6:30 PM (1110) -> Light; Night -> Dark
+        return (mins < 360 || mins >= 1110);
+      }
+      function applyTheme() {
+        var mode = state.themeMode || 'auto';
+        var useDark = (mode === 'dark') || (mode === 'auto' && isNightTimeNow());
+        document.documentElement.classList.toggle('dark', useDark);
+        $('themeBtn').textContent = mode === 'auto' ? '🌓' : (mode === 'dark' ? '🌙' : '☀️');
+        $('themeBtn').title = 'Theme: ' + (mode === 'auto' ? 'Auto Day/Night (' + (useDark ? 'Night' : 'Day') + ')' : (mode === 'dark' ? 'Dark' : 'Light'));
+        if ($('themeStatusPill')) {
+          $('themeStatusPill').textContent = mode === 'auto'
+            ? ('Auto · ' + (useDark ? 'Night (Dark)' : 'Day (Light)'))
+            : (mode === 'dark' ? 'Dark Mode' : 'Light Mode');
+          ['auto', 'light', 'dark'].forEach(function (m) {
+            var b = $('tmBtn-' + m);
+            if (b) b.classList.toggle('active', mode === m);
+          });
+        }
+      }
+
+      /* ---------- FIXED EXPENSE DATE NOTIFICATIONS ---------- */
+      function getFixedDueInfo(f) {
+        var now = new Date();
+        var curMo = moPrefix(0);
+        var paid = f.paidMo === curMo;
+        var lastDayOfMo = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+        var effDay = Math.min(Math.max(1, Number(f.dueDay) || 1), lastDayOfMo);
+        var todayDay = now.getDate();
+        var diff = effDay - todayDay; // 0 = Due Today, <0 = Overdue, >0 = Upcoming
+        var status = paid ? 'paid' : (diff < 0 ? 'overdue' : (diff === 0 ? 'today' : (diff <= 3 ? 'soon' : 'upcoming')));
+        return { paid: paid, effDay: effDay, diff: diff, status: status };
+      }
+
+      function updateNotifPermUI() {
+        var pill = $('notifPermPill');
+        if (!pill) return;
+        if (!('Notification' in window)) {
+          pill.textContent = 'In-App Alerts Only';
+          pill.className = 'pill pill-amber';
+          return;
+        }
+        var p = Notification.permission;
+        if (p === 'granted') {
+          pill.textContent = 'Enabled ✓';
+          pill.className = 'pill pill-green';
+        } else if (p === 'denied') {
+          pill.textContent = 'Blocked in Browser';
+          pill.className = 'pill pill-red';
+        } else {
+          pill.textContent = 'Tap to Enable';
+          pill.className = 'pill pill-amber';
+        }
+      }
+
+      function requestDeviceNotifPermission() {
+        if (!('Notification' in window)) {
+          toast('In-App Alerts active hain (browser desktop alerts supported nahi hain)', 'amber');
+          return;
+        }
+        Notification.requestPermission().then(function (perm) {
+          updateNotifPermUI();
+          if (perm === 'granted') {
+            toast('Device Notifications Enabled ✅', 'success');
+            checkAndFireDueNotifications(true);
+          } else {
+            toast('Browser notification permission denied — In-App alerts chalu rahenge', 'amber');
+          }
+        });
+      }
+
+      function checkAndFireDueNotifications(force) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        var td = todayStr(0);
+        var sentMap = {};
+        try { sentMap = JSON.parse(localStorage.getItem(NOTIF_LOG_KEY) || '{}'); } catch (e) {}
+        var changed = false;
+        state.fixed.forEach(function (f) {
+          var info = getFixedDueInfo(f);
+          if (!info.paid && (info.status === 'today' || info.status === 'overdue')) {
+            var key = f.id + '_' + td;
+            if (force || !sentMap[key]) {
+              var lbl = info.status === 'today' ? 'Aaj Due Hai!' : (Math.abs(info.diff) + ' din Overdue Hai!');
+              try {
+                new Notification('HisabAI Fixed Expense: ' + f.title, {
+                  body: fmtRaw(f.amount) + ' — ' + lbl + ' (Date: ' + info.effDay + ' ' + MONTHS[new Date().getMonth()] + ')'
+                });
+              } catch (err) {}
+              sentMap[key] = true;
+              changed = true;
+            }
+          }
+        });
+        if (changed) { try { localStorage.setItem(NOTIF_LOG_KEY, JSON.stringify(sentMap)); } catch (e) {} }
+      }
+
+      function renderFixedNotifications() {
+        var dueOrSoon = [];
+        var items = state.fixed.map(function (f) {
+          var info = getFixedDueInfo(f);
+          if (!info.paid && (info.status === 'overdue' || info.status === 'today' || info.status === 'soon')) dueOrSoon.push({ f: f, info: info });
+          return { f: f, info: info };
+        });
+
+        // Header Bell Badge
+        $('bellBadge').textContent = String(dueOrSoon.length);
+        $('bellBadge').classList.toggle('hidden', dueOrSoon.length === 0);
+
+        // Reminders Modal List (Only opens on Bell Icon click)
+        var moName = MONTHS[new Date().getMonth()];
+        items.sort(function (a, b) {
+          var ord = { overdue: 0, today: 1, soon: 2, upcoming: 3, paid: 4 };
+          return (ord[a.info.status] - ord[b.info.status]) || (a.info.effDay - b.info.effDay);
+        });
+        $('notifList').innerHTML = items.length ? items.map(function (x) {
+          var f = x.f, info = x.info;
+          var badge = info.paid
+            ? '<span class="pill pill-green">Paid ✓</span>'
+            : (info.status === 'today' ? '<span class="pill pill-red">Aaj Due!</span>'
+              : (info.status === 'overdue' ? '<span class="pill pill-red">' + Math.abs(info.diff) + 'd Overdue</span>'
+                : (info.status === 'soon' ? '<span class="pill pill-amber">In ' + info.diff + 'd</span>'
+                  : '<span class="pill">' + info.effDay + ' ' + moName + '</span>')));
+          return '<div class="row">' +
+            '<div class="row-l"><div class="row-info">' +
+              '<div class="row-title">' + esc(f.title) + '</div>' +
+              '<div class="row-meta">' + badge + '<span>Day ' + info.effDay + '</span><span>' + esc(getAcc(f.accountId).name) + '</span></div>' +
+            '</div></div>' +
+            '<div class="row-r">' +
+              '<span class="tabular" style="font-weight:800;font-size:13px;">' + fmt(f.amount) + '</span>' +
+              (!info.paid ? '<button class="btn btn-soft-green btn-xs" data-pay-fx="' + esc(f.id) + '">Pay</button>' : '') +
+            '</div>' +
+          '</div>';
+        }).join('') : '<div class="empty">Koi fixed monthly expense nahi hai. "+ Add Fixed Expense" dabakar add karein.</div>';
+      }
+
       /* ---------- DEFAULT STATE & NORMALIZATION ---------- */
       function defaultState() {
         var td = todayStr(0), y1 = todayStr(-1), y2 = todayStr(-2), m1 = moPrefix(0) + '-01';
+        var curDay = new Date().getDate();
         return {
+          themeMode: 'auto',
           dark: false,
           accounts: [
             { id: 'a_sbi',  name: 'SBI Bank',   type: 'Bank', balance: 38500, color: '#2563eb', icon: '🏦' },
@@ -1114,8 +1340,8 @@
             { id: 'ld4', party: 'Rahul',  date: y1,           type: 'mila', amount: 2000, isOld: false, accountId: 'a_upi',  note: 'Part UPI mila' }
           ],
           fixed: [
-            { id: 'fx1', title: 'Monthly SIP', amount: 5000, dueDay: 5,  accountId: 'a_sbi',  categoryId: 'c_misc',  paidMo: '' },
-            { id: 'fx2', title: 'WiFi & Bill', amount: 899,  dueDay: 15, accountId: 'a_hdfc', categoryId: 'c_bills', paidMo: '' }
+            { id: 'fx1', title: 'Monthly SIP', amount: 5000, dueDay: 5,      accountId: 'a_sbi',  categoryId: 'c_misc',  paidMo: '' },
+            { id: 'fx2', title: 'WiFi & Bill', amount: 899,  dueDay: curDay, accountId: 'a_hdfc', categoryId: 'c_bills', paidMo: '' }
           ],
           settings: { supaUrl: '', supaKey: '', gemKey: '' }
         };
@@ -1133,6 +1359,7 @@
       function normalizeState(st) {
         var def = defaultState();
         if (!st || typeof st !== 'object') return def;
+        if (!st.themeMode) st.themeMode = st.dark ? 'dark' : 'auto';
         if (!Array.isArray(st.accounts) || !st.accounts.length) st.accounts = def.accounts;
         if (!Array.isArray(st.categories) || !st.categories.length) st.categories = def.categories;
         if (!Array.isArray(st.transactions)) st.transactions = [];
@@ -1151,7 +1378,6 @@
           if (!c.color) c.color = '#6366f1';
         });
 
-        // Migrate legacy `udhaars` array if present from older Supabase sync
         if (Array.isArray(st.udhaars) && st.udhaars.length && !st._migratedUdhaars) {
           st.udhaars.forEach(function (u) {
             var amt = Number(u.amount) || 0;
@@ -1275,7 +1501,6 @@
         applyTxBal(tx, 1);
         state.transactions.unshift(tx);
 
-        // Auto-Sync into Pro Len-Den Khata
         if (type === 'udhaar_diya' || type === 'udhaar_liya') {
           var ldId = uid('ld');
           tx.ldId = ldId;
@@ -1306,11 +1531,6 @@
       }
 
       /* ---------- RENDERERS ---------- */
-      function applyTheme() {
-        document.documentElement.classList.toggle('dark', !!state.dark);
-        $('themeBtn').textContent = state.dark ? '☀️' : '🌙';
-      }
-
       function popSelect(id, items, includeAll, allLbl) {
         var el = $(id); if (!el) return;
         var prev = el.value;
@@ -1365,6 +1585,7 @@
         }
         checkQuickPerson();
 
+        renderFixedNotifications();
         renderHome();
         renderAccounts();
         renderLenDen(parties);
@@ -1447,13 +1668,11 @@
         $('ldSumNet').className = 'ld-sum-val tabular ' + (net > 0.01 ? 't-green' : (net < -0.01 ? 't-red' : 't-muted'));
         $('ldSumNetSub').textContent = Math.abs(net) < 0.01 ? 'Clear' : (net > 0 ? 'Net Lene' : 'Net Dene');
 
-        // Clean Status Pills
         var sts = [{ k: 'all', l: 'Sabhi' }, { k: 'lene', l: 'Lene Hain' }, { k: 'dene', l: 'Dene Hain' }, { k: 'settled', l: 'Settled' }];
         $('ldStatusPills').innerHTML = sts.map(function (s) {
           return '<button class="chip-btn ' + (ldStatus === s.k ? 'active' : '') + '" data-ldst="' + s.k + '">' + s.l + '</button>';
         }).join('');
 
-        // Party Cards
         var q = ($('ldSearch').value || '').toLowerCase().trim();
         var fl = parties.filter(function (p) {
           if (ldStatus === 'lene' && !(p.net > 0.01)) return false;
@@ -1483,7 +1702,6 @@
           '</div>';
         }).join('') : '<div class="card empty">Koi party nahi mili</div>';
 
-        // Saari Entries Daybook
         var dbq = ($('ldDbSearch').value || '').toLowerCase().trim();
         var dbt = $('ldDbType').value || 'all';
         var dbList = state.lenden.filter(function (e) {
@@ -1583,7 +1801,6 @@
         $('insSav').textContent = fmt(sav);
         $('insRateStrip').innerHTML = '<span>Summary (' + esc(moLbl(insMo)) + ')</span><span class="pill ' + (rate >= 20 ? 'pill-green' : 'pill-amber') + '">Savings: ' + rate + '%</span>';
 
-        // 6-Month Pure CSS Bar Chart
         var mos = [];
         for (var i = 5; i >= 0; i--) {
           var ym = shiftMo(insMo, -i), mi = 0, me = 0;
@@ -1608,7 +1825,6 @@
           '</div>';
         }).join('') + '</div>';
 
-        // Pure CSS Conic-Gradient Donut
         var ents = Object.keys(catExp).map(function (id) { var c = getCat(id); return { name: c.name, color: c.color || '#6366f1', val: catExp[id] }; }).sort(function (a, b) { return b.val - a.val; });
         var totC = ents.reduce(function (s, x) { return s + x.val; }, 0);
         if (!totC) {
@@ -1626,7 +1842,6 @@
           $('donutWrap').innerHTML = '<div class="donut-ring" style="background:conic-gradient(' + stops + ');"><div class="donut-hole"><span class="lbl-xs">Total</span><strong class="tabular" style="font-size:12px;">' + fmt(totC) + '</strong></div></div>' + leg;
         }
 
-        // Daily Spend Pure CSS Bars
         $('trendHdr').textContent = 'Daily Spend (' + trendDays + 'D)';
         $('tr7Btn').className = 'btn btn-xs ' + (trendDays === 7 ? 'btn-pri' : 'btn-ghost');
         $('tr30Btn').className = 'btn btn-xs ' + (trendDays === 30 ? 'btn-pri' : 'btn-ghost');
@@ -1702,15 +1917,25 @@
           '</div>';
         }).join('');
 
-        $('cfoFixed').innerHTML = state.fixed.map(function (f) {
-          var paid = f.paidMo === curMo;
-          return '<div class="row"><div class="row-l"><div class="row-info"><div class="row-title">' + esc(f.title) + '</div><div class="row-meta">Due day ' + f.dueDay + ' · ' + esc(getAcc(f.accountId).name) + '</div></div></div>' +
+        $('cfoFixed').innerHTML = state.fixed.length ? state.fixed.map(function (f) {
+          var info = getFixedDueInfo(f);
+          var tag = info.paid
+            ? '<span class="pill pill-green">Paid ✓</span>'
+            : (info.status === 'today' ? '<span class="pill pill-red">Aaj Due!</span>'
+              : (info.status === 'overdue' ? '<span class="pill pill-red">' + Math.abs(info.diff) + 'd Overdue</span>'
+                : '<span class="pill">Day ' + info.effDay + '</span>'));
+          return '<div class="row"><div class="row-l"><div class="row-info"><div class="row-title">' + esc(f.title) + '</div><div class="row-meta">' + tag + '<span>' + esc(getAcc(f.accountId).name) + '</span></div></div></div>' +
             '<div class="row-r"><span class="tabular" style="font-weight:800;">' + fmt(f.amount) + '</span>' +
-            (paid ? '<span class="pill pill-green">Paid</span>' : '<button class="btn btn-soft-green btn-xs" data-pay-fx="' + esc(f.id) + '">Pay Now</button>') + '</div></div>';
-        }).join('');
+            (!info.paid ? '<button class="btn btn-soft-green btn-xs" data-pay-fx="' + esc(f.id) + '">Pay</button>' : '') +
+            '<button class="ico-btn" data-edit-fx="' + esc(f.id) + '">✏️</button>' +
+            '<button class="ico-btn" data-del-fx="' + esc(f.id) + '">🗑️</button>' +
+            '</div></div>';
+        }).join('') : '<div class="empty">No fixed monthly commitments yet. Click "+ Add Fixed".</div>';
       }
 
       function renderSettings() {
+        applyTheme();
+        updateNotifPermUI();
         $('setSupaUrl').value = state.settings.supaUrl || '';
         $('setSupaKey').value = state.settings.supaKey || '';
         $('setGemKey').value = state.settings.gemKey || '';
@@ -1837,14 +2062,12 @@
         lines.forEach(function (l) {
           var cols = l.split(l.indexOf('\t') !== -1 ? '\t' : ',').map(function (c) { return c.replace(/^"|"$/g, '').trim(); });
           if (cols.length < 4 || /^(date|name|party)$/i.test(cols[0])) return;
-          // Format 1: Date, Party, Type, Amount, Note
           if (/^\d{4}-\d{2}-\d{2}$|^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(cols[0])) {
             var amt = parseFloat(String(cols[3] || '').replace(/[^0-9.\-]/g, ''));
             if (isNaN(amt) || amt <= 0) return;
             var isMila = /mila|liya|jama/i.test(cols[2] || '');
             parsedImp.push({ date: parseFlexDate(cols[0]), party: cleanParty(cols[1]), type: isMila ? 'mila' : 'diya', amount: amt, note: cols[4] || 'Imported' });
           } else {
-            // Format 2: Name, Date, Lena, Jama, Balance, Narration
             var dr = parseFloat(String(cols[2] || '0').replace(/[^0-9.\-]/g, '')) || 0;
             var cr = parseFloat(String(cols[3] || '0').replace(/[^0-9.\-]/g, '')) || 0;
             var dt = parseFlexDate(cols[1]), p = cleanParty(cols[0]), note = cols[5] || cols[4] || 'Imported';
@@ -1915,6 +2138,19 @@
         $('stBanner').textContent = p.name + ' · Net Baki: ' + fmtBaki(p.net);
         openM('settleModal');
       }
+      function openFixedModal(editId) {
+        popSelect('fxAcc', state.accounts, false);
+        popSelect('fxCat', state.categories.filter(function (c) { return c.type === 'expense' && !detectUdhaarKind(c); }), false);
+        var ex = editId ? state.fixed.find(function (x) { return x.id === editId; }) : null;
+        $('fxModTitle').textContent = ex ? 'Edit Fixed Monthly Expense' : 'Add Fixed Monthly Expense';
+        $('fxEditId').value = ex ? ex.id : '';
+        $('fxTitle').value = ex ? ex.title : '';
+        $('fxAmt').value = ex ? ex.amount : '';
+        $('fxDay').value = ex ? ex.dueDay : new Date().getDate();
+        if (ex && ex.accountId) $('fxAcc').value = ex.accountId;
+        if (ex && ex.categoryId) $('fxCat').value = ex.categoryId;
+        openM('fixedModal');
+      }
 
       /* ---------- EVENT BINDINGS ---------- */
       function bindEvents() {
@@ -1923,6 +2159,15 @@
           if (ov) { closeM(ov); return; }
           var cb = e.target.closest && e.target.closest('[data-close-btn]');
           if (cb) { closeM(cb.getAttribute('data-close-btn')); return; }
+
+          var tm = e.target.closest && e.target.closest('[data-tmode]');
+          if (tm) {
+            state.themeMode = tm.getAttribute('data-tmode');
+            state.dark = state.themeMode === 'dark';
+            saveState(); applyTheme();
+            toast('Theme: ' + (state.themeMode === 'auto' ? 'Auto Day/Night 🌓' : (state.themeMode === 'dark' ? 'Dark 🌙' : 'Light ☀️')), 'success');
+            return;
+          }
 
           var tabB = e.target.closest && e.target.closest('[data-tab]');
           if (tabB) { switchTab(tabB.getAttribute('data-tab')); return; }
@@ -2017,6 +2262,19 @@
             return;
           }
 
+          var efx = e.target.closest && e.target.closest('[data-edit-fx]');
+          if (efx) { openFixedModal(efx.getAttribute('data-edit-fx')); return; }
+
+          var dfx = e.target.closest && e.target.closest('[data-del-fx]');
+          if (dfx) {
+            var fxid = dfx.getAttribute('data-del-fx');
+            askConfirm('Remove this fixed monthly expense?', function () {
+              state.fixed = state.fixed.filter(function (x) { return x.id !== fxid; });
+              saveState(); renderAll(); toast('Removed ✅', 'success');
+            });
+            return;
+          }
+
           var dcat = e.target.closest && e.target.closest('[data-del-cat]');
           if (dcat) {
             state.categories = state.categories.filter(function (c) { return c.id !== dcat.getAttribute('data-del-cat'); });
@@ -2027,11 +2285,55 @@
         // Header
         $('privBtn').addEventListener('click', function () { privacy = !privacy; $('privBtn').textContent = privacy ? '🙈' : '👁️'; $('privBtn').classList.toggle('active-ico', privacy); renderAll(); });
         $('syncBtn').addEventListener('click', pushSupabase);
-        $('themeBtn').addEventListener('click', function () { state.dark = !state.dark; saveState(); applyTheme(); });
+        $('notifBtn').addEventListener('click', function () { renderFixedNotifications(); openM('notifModal'); });
+        $('themeBtn').addEventListener('click', function () {
+          var order = ['auto', 'light', 'dark'];
+          var next = order[(order.indexOf(state.themeMode || 'auto') + 1) % 3];
+          state.themeMode = next;
+          state.dark = next === 'dark';
+          saveState(); applyTheme();
+          toast('Theme: ' + (next === 'auto' ? 'Auto Day/Night 🌓' : (next === 'dark' ? 'Dark 🌙' : 'Light ☀️')), 'success');
+        });
         $('goStatementBtn').addEventListener('click', function () {
           switchTab('insights');
           insSub = 'statement';
           ['charts', 'statement', 'cfo'].forEach(function (s) { $('insSub-' + s).classList.toggle('active', s === 'statement'); $('insSec-' + s).classList.toggle('hidden', s !== 'statement'); });
+        });
+
+        // Fixed Expense Modals & Notifications
+        $('openAddFxBtn').addEventListener('click', function () { openFixedModal(null); });
+        $('notifAddFxBtn').addEventListener('click', function () { closeM('notifModal'); openFixedModal(null); });
+        $('notifEnBtn').addEventListener('click', requestDeviceNotifPermission);
+        $('enNotifBtn').addEventListener('click', requestDeviceNotifPermission);
+        $('testNotifBtn').addEventListener('click', function () {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification('HisabAI Test Alert 🔔', { body: 'Fixed monthly expense notifications sahi se kaam kar rahe hain!' });
+            toast('Test Notification Sent ✅', 'success');
+          } else {
+            requestDeviceNotifPermission();
+          }
+        });
+        $('fxForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          var id = $('fxEditId').value;
+          var obj = {
+            id: id || uid('fx'),
+            title: $('fxTitle').value.trim(),
+            amount: Number($('fxAmt').value) || 0,
+            dueDay: Math.min(31, Math.max(1, Number($('fxDay').value) || 1)),
+            accountId: $('fxAcc').value,
+            categoryId: $('fxCat').value,
+            paidMo: ''
+          };
+          if (id) {
+            var idx = state.fixed.findIndex(function (x) { return x.id === id; });
+            if (idx !== -1) { obj.paidMo = state.fixed[idx].paidMo; state.fixed[idx] = obj; }
+          } else {
+            state.fixed.push(obj);
+          }
+          saveState(); renderAll(); closeM('fixedModal');
+          checkAndFireDueNotifications(false);
+          toast('Fixed Expense Saved (Due Day ' + obj.dueDay + ') ✅', 'success');
         });
 
         // Home Forms
@@ -2248,6 +2550,12 @@
       bindEvents();
       setQuickType('expense');
       renderAll();
+      checkAndFireDueNotifications(false);
+
+      // Auto Day/Night live checker every 60 seconds
+      setInterval(function () {
+        if ((state.themeMode || 'auto') === 'auto') applyTheme();
+      }, 60000);
     })();
   </script>
 </body>
