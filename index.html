@@ -810,7 +810,8 @@
         var partyLookup = {};
         if (Array.isArray(s.parties)) s.parties.forEach(function (p) { if (p && p.id) partyLookup[p.id] = p.name; });
 
-        s.lenden = rawLd.map(function (u) {
+        var normLd = [];
+        rawLd.forEach(function (u) {
           var partyName = cleanParty(u.party || u.person || u.name || partyLookup[u.partyId] || 'Friend');
           var d = Number(u.diya || u.debit || u.lena || 0) || 0;
           var m = Number(u.mila || u.credit || u.jama || 0) || 0;
@@ -818,7 +819,8 @@
             var isD = /^(lent|diya|given|give|dr|debit|udhaar_diya|out)$/i.test(String(u.type || u.direction || 'diya'));
             if (isD) d = Number(u.amount); else m = Number(u.amount);
           }
-          return {
+          if (d <= 0 && m <= 0) return;
+          var item = {
             id: u.id || uid('ld'),
             party: partyName,
             date: u.date || todayStr(0),
@@ -829,32 +831,58 @@
             txId: u.txId || null,
             note: u.note || u.narration || (d > 0 ? 'Udhaar Diya' : 'Udhaar Liya')
           };
-        }).filter(function (x) { return x.diya > 0 || x.mila > 0; });
-
-        // Also recover any Udhaar transactions from s.transactions that are missing in s.lenden
-        s.transactions.forEach(function (t) {
-          var cat = s.categories.find(function (c) { return c.id === t.categoryId; });
-          var isUdD = t.type === 'udhaar_diya' || (cat && cat.udKind === 'diya');
-          var isUdL = t.type === 'udhaar_liya' || (cat && cat.udKind === 'liya');
-          var person = (t.person || t.party || '').trim();
-          if (!isUdD && !isUdL && !person) return;
-          var pName = cleanParty(person || t.note || 'Friend');
-          var amt = Number(t.amount) || 0;
-          if (amt <= 0) return;
-          var exists = s.lenden.some(function (l) {
-            return (l.txId && l.txId === t.id) || (t.ldId && l.id === t.ldId) ||
-              (l.date === t.date && l.party === pName && (Math.abs(l.diya - amt) < 0.01 || Math.abs(l.mila - amt) < 0.01));
-          });
-          if (!exists) {
-            var lid = t.ldId || uid('ld');
-            t.ldId = lid;
-            s.lenden.push({
-              id: lid, party: pName, date: t.date || todayStr(0),
-              diya: isUdL ? 0 : amt, mila: isUdL ? amt : 0,
-              isOld: false, accountId: t.accountId || null, txId: t.id,
-              note: t.note || (isUdL ? 'Udhaar Liya' : 'Udhaar Diya')
+          normLd.push(item);
+          // Preserve settled state from legacy udhaars
+          if (u.status === 'settled' || u.settled === true) {
+            normLd.push({
+              id: item.id + '_stl',
+              party: partyName,
+              date: u.settledDate || item.date,
+              diya: m > 0 ? m : 0,
+              mila: d > 0 ? d : 0,
+              isOld: true,
+              accountId: null,
+              txId: null,
+              note: 'Settled (' + item.note + ')'
             });
           }
+        });
+
+        // Only recover from transactions if Len-Den list is completely empty (prevents duplicates & deleted-item resurrection)
+        if (!normLd.length) {
+          s.transactions.forEach(function (t) {
+            var cat = s.categories.find(function (c) { return c.id === t.categoryId; });
+            var isUdD = t.type === 'udhaar_diya' || (cat && cat.udKind === 'diya');
+            var isUdL = t.type === 'udhaar_liya' || (cat && cat.udKind === 'liya');
+            if (!isUdD && !isUdL) return;
+            var amt = Number(t.amount) || 0;
+            if (amt <= 0) return;
+            var pName = cleanParty((t.person || t.party || t.note || 'Friend').trim());
+            var isIn = isUdL || t.type === 'income';
+            var lid = t.ldId || uid('ld');
+            t.ldId = lid;
+            normLd.push({
+              id: lid, party: pName, date: t.date || todayStr(0),
+              diya: isIn ? 0 : amt, mila: isIn ? amt : 0,
+              isOld: false, accountId: t.accountId || null, txId: t.id,
+              note: t.note || (isIn ? 'Udhaar Liya' : 'Udhaar Diya')
+            });
+          });
+        }
+
+        // Remove any duplicate entries created by previous sync/recovery
+        var seenIds = {}, seenTx = {}, seenSig = {};
+        s.lenden = normLd.filter(function (x) {
+          if (seenIds[x.id]) return false;
+          seenIds[x.id] = true;
+          if (x.txId) {
+            if (seenTx[x.txId]) return false;
+            seenTx[x.txId] = true;
+          }
+          var sig = x.party.toLowerCase() + '|' + x.date + '|' + x.diya + '|' + x.mila + '|' + String(x.note || '').trim().toLowerCase();
+          if (seenSig[sig]) return false;
+          seenSig[sig] = true;
+          return true;
         });
 
         s.fixed = Array.isArray(s.fixed) ? s.fixed : def.fixed;
