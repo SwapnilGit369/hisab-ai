@@ -799,17 +799,64 @@
         if (!s.categories.some(function (c) { return c.udKind === 'diya'; })) s.categories.push(def.categories[5]);
         if (!s.categories.some(function (c) { return c.udKind === 'liya'; })) s.categories.push(def.categories[8]);
         s.transactions = Array.isArray(s.transactions) ? s.transactions : [];
-        s.lenden = Array.isArray(s.lenden) ? s.lenden : [];
-        if (Array.isArray(s.udhaars) && s.udhaars.length && !s.lenden.length) {
-          s.udhaars.forEach(function (u) {
-            var isD = u.type === 'lent' || u.type === 'diya' || u.direction === 'given';
-            s.lenden.push({
-              id: u.id || uid('ld'), party: cleanParty(u.person || u.party || u.name),
-              date: u.date || todayStr(0), diya: isD ? (Number(u.amount) || 0) : 0, mila: isD ? 0 : (Number(u.amount) || 0),
-              isOld: true, accountId: u.accountId || null, note: u.note || 'Migrated'
-            });
+
+        // Normalize & recover Len-Den from ALL possible legacy keys/formats
+        var rawLd = Array.isArray(s.lenden) && s.lenden.length ? s.lenden :
+          (Array.isArray(s.lenDen) && s.lenDen.length ? s.lenDen :
+          (Array.isArray(s.udhaars) && s.udhaars.length ? s.udhaars :
+          (Array.isArray(s.udhaar) && s.udhaar.length ? s.udhaar :
+          (Array.isArray(s.debts) && s.debts.length ? s.debts : []))));
+
+        var partyLookup = {};
+        if (Array.isArray(s.parties)) s.parties.forEach(function (p) { if (p && p.id) partyLookup[p.id] = p.name; });
+
+        s.lenden = rawLd.map(function (u) {
+          var partyName = cleanParty(u.party || u.person || u.name || partyLookup[u.partyId] || 'Friend');
+          var d = Number(u.diya || u.debit || u.lena || 0) || 0;
+          var m = Number(u.mila || u.credit || u.jama || 0) || 0;
+          if (d === 0 && m === 0 && Number(u.amount) > 0) {
+            var isD = /^(lent|diya|given|give|dr|debit|udhaar_diya|out)$/i.test(String(u.type || u.direction || 'diya'));
+            if (isD) d = Number(u.amount); else m = Number(u.amount);
+          }
+          return {
+            id: u.id || uid('ld'),
+            party: partyName,
+            date: u.date || todayStr(0),
+            diya: d,
+            mila: m,
+            isOld: u.isOld !== undefined ? !!u.isOld : (u.isOpening !== undefined ? !!u.isOpening : !u.accountId),
+            accountId: u.accountId || u.accId || null,
+            txId: u.txId || null,
+            note: u.note || u.narration || (d > 0 ? 'Udhaar Diya' : 'Udhaar Liya')
+          };
+        }).filter(function (x) { return x.diya > 0 || x.mila > 0; });
+
+        // Also recover any Udhaar transactions from s.transactions that are missing in s.lenden
+        s.transactions.forEach(function (t) {
+          var cat = s.categories.find(function (c) { return c.id === t.categoryId; });
+          var isUdD = t.type === 'udhaar_diya' || (cat && cat.udKind === 'diya');
+          var isUdL = t.type === 'udhaar_liya' || (cat && cat.udKind === 'liya');
+          var person = (t.person || t.party || '').trim();
+          if (!isUdD && !isUdL && !person) return;
+          var pName = cleanParty(person || t.note || 'Friend');
+          var amt = Number(t.amount) || 0;
+          if (amt <= 0) return;
+          var exists = s.lenden.some(function (l) {
+            return (l.txId && l.txId === t.id) || (t.ldId && l.id === t.ldId) ||
+              (l.date === t.date && l.party === pName && (Math.abs(l.diya - amt) < 0.01 || Math.abs(l.mila - amt) < 0.01));
           });
-        }
+          if (!exists) {
+            var lid = t.ldId || uid('ld');
+            t.ldId = lid;
+            s.lenden.push({
+              id: lid, party: pName, date: t.date || todayStr(0),
+              diya: isUdL ? 0 : amt, mila: isUdL ? amt : 0,
+              isOld: false, accountId: t.accountId || null, txId: t.id,
+              note: t.note || (isUdL ? 'Udhaar Liya' : 'Udhaar Diya')
+            });
+          }
+        });
+
         s.fixed = Array.isArray(s.fixed) ? s.fixed : def.fixed;
         s.settings = Object.assign({}, def.settings, s.settings || {});
         return s;
@@ -970,8 +1017,19 @@
             if (!silent) toast('Cloud table is empty — Push to upload', 'amber');
             return;
           }
-          var row = rows.find(function (r) { return String(r.id) === String(state.settings.supaRowId); }) || rows[0];
-          var col = detectJsonColumn(row);
+          // Pick the cloud row with the richest data so an empty row never hides real data
+          var bestRow = rows[0], bestCol = detectJsonColumn(rows[0]), bestScore = -1;
+          rows.forEach(function (r) {
+            var c = detectJsonColumn(r); if (!c) return;
+            try {
+              var obj = typeof r[c] === 'string' ? JSON.parse(r[c]) : r[c];
+              var score = (Array.isArray(obj.transactions) ? obj.transactions.length : 0) +
+                (Array.isArray(obj.lenden) ? obj.lenden.length : 0) +
+                (Array.isArray(obj.udhaars) ? obj.udhaars.length : 0);
+              if (score > bestScore) { bestScore = score; bestRow = r; bestCol = c; }
+            } catch (e) {}
+          });
+          var row = bestRow, col = bestCol;
           if (!col) throw new Error('Row found (id=' + row.id + ') but no JSON column found. Columns: ' + Object.keys(row).join(', '));
           var remote = typeof row[col] === 'string' ? JSON.parse(row[col]) : row[col];
           var keepSettings = Object.assign({}, state.settings, { supaUrl: url, supaRowId: row.id, supaCol: col });
